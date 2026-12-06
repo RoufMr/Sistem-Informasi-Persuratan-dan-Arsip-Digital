@@ -5,7 +5,7 @@
 **Tanggal:** 6 Desember 2026
 **Status:** Aktif (sumber tunggal penomoran)
 **Menggantikan:** ARCHITECTURE.md §7 (Numbering Architecture) dan ERD.md bagian "Uniqueness Constraints" serta tabel `numbering_rules`
-**Dasar:** DECISION-REGISTER.md v3.1, jawaban owner 6 Des 2026, analisis workbook Excel
+**Dasar:** DECISION-REGISTER.md, jawaban owner 6 Des 2026, analisis workbook Excel
 
 ---
 

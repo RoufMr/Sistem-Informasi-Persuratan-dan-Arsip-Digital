@@ -1,8 +1,8 @@
 ﻿# Product Requirements Document (PRD)
 # Sistem Informasi Persuratan dan Arsip Digital Kemenhaj Kabupaten Tabanan
 
-**Versi:** 1.1
-**Status:** Draft v1.1 — Bila bertentangan dengan DECISION-REGISTER.md, Register yang berlaku.
+**Versi:** 1.2
+**Status:** Draft v1.2 — Bila bertentangan dengan DECISION-REGISTER.md, Register yang berlaku.
 **Tanggal:** 6 Desember 2026
 **Basis utama:** Struktur workbook `Arsip Digital Persuratan Kemenhaj Tabanan .xlsx` yang diberikan pengguna.
 
@@ -249,6 +249,9 @@ Fitur tersebut dapat masuk roadmap fase berikutnya.
 
 # 5. Pengguna Sistem dan Role
 
+Pemetaan hak per role yang berlaku ada di **PERMISSION-MATRIX.md §4** (Administrator, Operator/TU, Pimpinan, Viewer; dapat diubah admin lewat UI). Daftar di bawah adalah uraian hak secara umum.
+
+
 ## 5.1 Administrator
 
 Hak:
@@ -356,31 +359,7 @@ Kebutuhan:
 
 Sistem harus membatasi akses berdasarkan role dan permission.
 
-Contoh permission:
-
-```text
-documents.view
-documents.create
-documents.update
-documents.delete
-documents.upload
-documents.export
-
-letters.incoming.view
-letters.incoming.create
-letters.incoming.update
-
-letters.outgoing.view
-letters.outgoing.create
-letters.outgoing.update
-
-numbering.manage
-employees.manage
-templates.manage
-users.manage
-audit.view
-```
-
+Daftar permission final (21) dan pemetaan role berada di **`docs/PERMISSION-MATRIX.md`** (sumber tunggal otorisasi; lihat §3 untuk daftar permission dan §4 untuk matriks role).
 ---
 
 # 8. Dashboard
@@ -1542,10 +1521,10 @@ Sebelum coding production, pihak Kemenhaj perlu mengonfirmasi:
 8. Aturan perhitungan lama cuti. ✅ Terjawab: input manual (DEC-Q07-calc).
 9. Daftar pegawai.
 10. Daftar jabatan dan unit.
-11. Siapa yang boleh membuat surat. ✅ Terjawab: permission-based (DEC-Q10, DEC-A20-auth).
-12. Siapa yang boleh mengubah nomor. ✅ Terjawab: documents.correct (DEC-A20-auth).
-13. Siapa yang boleh membatalkan surat. ✅ Terjawab: documents.cancel (DEC-A20-auth).
-14. Siapa yang boleh mengubah dokumen final. ✅ Terjawab: documents.finalize + documents.update (DEC-A20-auth).
+11. Siapa yang boleh membuat surat. ✅ Terjawab: permission-based (DEC-Q10, DEC-A20-auth, DEC-P02; pemetaan role: PERMISSION-MATRIX.md §4).
+12. Siapa yang boleh mengubah nomor. ✅ Terjawab: documents.correct (DEC-A20-auth, DEC-P02; pemetaan role: PERMISSION-MATRIX.md §4).
+13. Siapa yang boleh membatalkan surat. ✅ Terjawab: documents.cancel (DEC-A20-auth, DEC-P02; pemetaan role: PERMISSION-MATRIX.md §4).
+14. Siapa yang boleh mengubah dokumen final. ✅ Terjawab: documents.finalize + documents.update (DEC-A20-auth, DEC-P02; pemetaan role: PERMISSION-MATRIX.md §4).
 15. Retensi arsip.
 16. Ukuran maksimum file.
 17. Format file yang diperbolehkan.
@@ -1708,6 +1687,7 @@ Deployment
 |---|---|---|---|
 | 1.0 | 19 November 2026 | Dibuat | Baseline dari workbook Excel |
 | 1.1 | 6 Desember 2026 | Tambah catatan Register sebagai sumber utama; perbaiki §2 (hapus SI-01/KW.18.7, klarifikasi Kw.17 = kode Kanwil); §10–11 update contoh format ke KK.17.03 dan seri S/ST/BA; §12.2 Disposisi ringan; §13 SPD nomor resmi seri S bersama; §14 Surat Tugas multi-pegawai dan periode; §15 tambah Surat Keterangan; §16.1 lama cuti manual; §18 tambah external_link; §20.5 daftar 3 sifat surat; tambah §20.5b 6 jenis cuti; §23–25 hapus documentable_type/id, tambah sequence_number, numbering_rule_categories, numbering_sequences; §26 BR-001 uniqueness per seri+tahun; §34 perbarui Acceptance Criteria Surat Tugas/SPD/Cuti; §37 tandai pertanyaan yang sudah terjawab; §40 prinsip seri penomoran | Terapkan keputusan dari DECISION-REGISTER.md v3.0 dan ERD-v1.1-DELTA.md |
+| 1.2 | 6 Desember 2026 | FR-002 diganti rujukan ke PERMISSION-MATRIX.md; §5 tambah kalimat pemetaan role; §37 item 11–14 tambah rujukan DEC-P02 dan PERMISSION-MATRIX.md | Integrasikan PERMISSION-MATRIX.md v1.0 |
 
 
 

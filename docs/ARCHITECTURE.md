@@ -1,10 +1,10 @@
 ﻿# ARCHITECTURE DESIGN
 # Sistem Informasi Persuratan dan Arsip Digital Kemenhaj Kabupaten Tabanan (SIPADU)
 
-**Versi:** 1.2
+**Versi:** 1.3
 **Tanggal:** 6 Desember 2026
-**Status:** Draft v1.2
-**Dasar:** DECISION-REGISTER.md v3.1, NUMBERING-SPEC.md v1.0, ERD.md v1.2, PRD v1.1
+**Status:** Draft v1.3
+**Dasar:** DECISION-REGISTER.md, NUMBERING-SPEC.md, ERD.md, PRD, PERMISSION-MATRIX.md
 
 ---
 
@@ -114,6 +114,7 @@ scope MVP.
 | Audit Log | Admin\AuditLogController | Viewer read-only |
 | Pengaturan | Admin\SettingController | Konfigurasi instansi |
 | File | FileController | Download/preview (authorization gate); redirect external_link |
+| Import | Admin\ImportController | Import data lama (staging, tinjau konflik, eksekusi); permission import.manage |
 
 ### 3.2 Service Classes
 
@@ -165,37 +166,50 @@ Semua permission dicek via `$user->can('permission.name')`, bukan via nama role.
 
 ### 5.3 Permission Granular
 
-Semua permission menggunakan bentuk **jamak** `documents.*` (DEC-A20-auth):
+Daftar permission final (21 permission). **Sumber tunggal otorisasi: `docs/PERMISSION-MATRIX.md`** — detail, pemetaan role, dan aturan pengaman ada di dokumen tersebut (DEC-P01).
 
-```
-# Dokumen umum
-documents.view          documents.create        documents.update
-documents.delete        documents.upload        documents.export
-documents.finalize      documents.correct       documents.cancel
+| # | Permission | Modul | Deskripsi | Tahap |
+|---|-----------|-------|-----------|-------|
+| 1 | `documents.view` | documents | Melihat daftar, detail, dashboard, pencarian arsip; mengunduh/membuka semua versi file | MVP |
+| 2 | `documents.create` | documents | Membuat dokumen semua kategori (Surat Masuk, Keluar, SPD, Surat Tugas, SK/SE, Cuti) | MVP |
+| 3 | `documents.update` | documents | Mengubah dokumen yang belum final; mengubah status ke draft/belum_lengkap/lengkap | MVP |
+| 4 | `documents.upload` | documents | Mengunggah file / versi baru | MVP |
+| 5 | `documents.export` | documents | Ekspor daftar/data dasar | MVP |
+| 6 | `documents.finalize` | documents | Mengubah status ke final; bersama documents.update untuk mengubah dokumen yang sudah final | MVP |
+| 7 | `documents.correct` | documents | Menandai salah_nomor dan mengoreksi nomor (alasan wajib) | MVP |
+| 8 | `documents.cancel` | documents | Mengubah status ke batal (terminal; alasan wajib) | MVP |
+| 9 | `documents.override_snapshot` | documents | Mengubah snapshot pangkat/golongan/jabatan pada SPD (alasan wajib) | MVP |
+| 10 | `documents.delete` | documents | Soft delete dokumen berstatus draft | MVP |
+| 11 | `dispositions.manage` | dispositions | Tambah/ubah/hapus disposisi Surat Masuk | MVP |
+| 12 | `employees.manage` | master | CRUD pegawai (memuat NIP/NIK) | MVP |
+| 13 | `masterdata.manage` | master | CRUD unit, jabatan, jenis surat, sifat surat, jenis cuti, penandatangan | MVP |
+| 14 | `numbering.manage` | numbering | CRUD seri penomoran, kategori seri, aktif/nonaktif | MVP |
+| 15 | `import.manage` | import | Menjalankan import, meninjau staging, menyelesaikan konflik nomor | MVP |
+| 16 | `users.manage` | admin | Membuat/ubah/nonaktifkan akun, reset password | MVP |
+| 17 | `roles.manage` | admin | Mengatur role, permission role, dan penugasan role ke user | MVP |
+| 18 | `settings.manage` | admin | Mengubah pengaturan instansi dan batas upload | MVP |
+| 19 | `audit.view` | admin | Melihat audit log (read-only) | MVP |
+| 20 | `templates.manage` | templates | CRUD template surat | P1 |
+| 21 | `documents.generate` | documents | Membuat surat dari template | P1 |
 
-# Surat Masuk
-letters.incoming.view   letters.incoming.create letters.incoming.update
-letters.incoming.dispose
-
-# Surat Keluar
-letters.outgoing.view   letters.outgoing.create letters.outgoing.update
-
-# Administrasi
-numbering.manage        employees.manage        users.manage
-roles.manage            audit.view              settings.manage
-```
-
+Tidak ada permission `letters.*` per modul dan tidak ada `documents.download` (unduh file mengikuti `documents.view` — lihat PERMISSION-MATRIX.md §2 dan §6).
 ### 5.4 Laravel Policy per Model
 
-| Policy | Model | Methods |
-|--------|-------|---------|
-| DocumentPolicy | Document | viewAny, view, create, update, delete, finalize, correct, cancel, upload |
-| EmployeePolicy | Employee | viewAny, view, create, update, delete |
-| UserPolicy | User | viewAny, view, create, update, delete |
-| AuditLogPolicy | AuditLog | viewAny (read-only, tidak ada CUD) |
-| NumberingRulePolicy | NumberingRule | viewAny, view, create, update |
-| FilePolicy | DocumentFile | view, download, upload |
+Daftar Policy dari PERMISSION-MATRIX.md §7 (ringkas: Policy → model → permission utama). Detail method dan aturan pengaman G1–G10 ada di PERMISSION-MATRIX.md.
 
+| Policy | Model | Permission utama |
+|--------|-------|------------------|
+| DocumentPolicy | Document | `documents.view/create/update/delete/finalize/correct/cancel/override_snapshot/export` |
+| FilePolicy | DocumentFile | view/download → DocumentPolicy::view atas dokumennya; upload → `documents.upload` (+ aturan final) |
+| DispositionPolicy | Disposition | `dispositions.manage` |
+| EmployeePolicy | Employee | `employees.manage` (viewAny/view → `documents.view`; NIP/NIK hanya bagi pemegang `employees.manage`) |
+| MasterDataPolicy | Unit, Position, LetterType, LetterNature, LeaveType, Signatory | `masterdata.manage`; view → `documents.view` |
+| NumberingRulePolicy | NumberingRule | `numbering.manage`; aturan G8 (code/prefix tidak berubah bila seri sudah dipakai) |
+| ImportPolicy | ImportBatch (staging) | `import.manage` |
+| UserPolicy | User | `users.manage`; aturan G1–G3 |
+| RolePolicy | Role | `roles.manage`; aturan G2, G4 |
+| SettingPolicy | Setting | `settings.manage` |
+| AuditLogPolicy | AuditLog | `audit.view`; hanya viewAny/view, tidak ada method lain |
 ### 5.5 Contoh Policy Pattern
 
 ```php
@@ -239,6 +253,18 @@ return $user->can('documents.cancel');
 | batal | ✗ | ✗ | ✗ | ✗ | ✗ | — |
 
 †final → batal membutuhkan `documents.cancel`; final → salah_nomor membutuhkan `documents.correct`.
+
+Permission per transisi (dari PERMISSION-MATRIX.md §5.2):
+
+| Transisi | Permission |
+|---|---|
+| draft → belum_lengkap / lengkap; belum_lengkap ↔ lengkap | `documents.update` |
+| lengkap → final | `documents.finalize` (+ nomor terisi untuk Keluar/Tugas/SPD, DEC-N09) |
+| lengkap atau final → salah_nomor | `documents.correct` + alasan |
+| salah_nomor → lengkap | `documents.correct` |
+| salah_nomor → final | `documents.correct` + `documents.finalize` (P-06) |
+| status apa pun (kecuali batal) → batal | `documents.cancel` + alasan |
+| dari batal | Tidak ada |
 
 ### 6.3 Nomor wajib sebelum final (DEC-N09)
 
@@ -392,6 +418,7 @@ Configurable via `settings.max_file_upload_mb`. Nilai default teknis MVP: 10 MB 
 | `delete` | Soft delete dilakukan |
 | `upload` | File diunggah |
 | `download` | File diunduh (termasuk redirect external_link) |
+| `export` | Ekspor daftar/data dasar dilakukan |
 | `status_change` | Status dokumen berubah |
 | `number_change` | Nomor surat diubah/dikoreksi |
 | `generate` | Surat di-generate dari template |
@@ -678,3 +705,4 @@ Schema sudah siap. Tidak buat seeder `numbering_rules` untuk Cuti sebelum dikonf
 | 1.0 | 19 November 2026 | Dibuat | Dasar untuk ERD dan implementasi |
 | 1.1 | 6 Desember 2026 | §7 Numbering diganti ringkasan + rujukan ke NUMBERING-SPEC.md; §3.2 NumberingService diperbarui (pilih seri, counter per seri+tahun, retry deadlock/1062); §5.3 permission diseragamkan ke documents.* (jamak), tambah documents.correct; §6.3 tambah aturan nomor wajib sebelum final hanya 3 kategori (DEC-N09); §6.4 tambah langkah Surat Tugas (periode, pivot manual) dan SPD (wajib dari Surat Tugas); §8.1 path pakai YEAR(document_date); §8.2 upload flow: file ditulis SEBELUM commit DB, hapus file jika transaksi gagal; §8.3 tambah external_link redirect; §9.1 tambah hardening audit_logs; §10.1 hierarki diperbarui (seri ↔ kategori); §11–§12 rujukan NUMBERING-SPEC.md; model baru NumberingRuleCategory, NumberingSequence; hapus pseudo-code lama yang bertentangan | Terapkan ERD-v1.1-DELTA.md; keputusan owner 6 Des 2026 |
 | 1.2 | 6 Desember 2026 | §8.5 tambah kalimat documents.view melihat semua versi (DEC-Q17-pol); §8.2 perbaiki kalimat penutup upload flow (file yatim mungkin terjadi, perlu cleanup job); perbarui header ke v1.2 dan Dasar ke v3.1 | Langkah 4 review + kerapian |
+| 1.3 | 6 Desember 2026 | Integrasikan PERMISSION-MATRIX.md v1.0: §5.3 diganti daftar 21 permission; §5.4 diganti 11 Policy dari §7; §6.2 tambah tabel Permission per transisi; §9.2 tambah aksi export; §3.1 tambah Admin\ImportController | PERMISSION-MATRIX.md v1.0 disetujui |

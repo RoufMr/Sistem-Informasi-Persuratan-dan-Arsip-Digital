@@ -4,7 +4,7 @@
 **Versi:** 1.2
 **Tanggal:** 6 Desember 2026
 **Status:** Draft v1.2 — menunggu review owner
-**Dasar:** DECISION-REGISTER.md v3.1, NUMBERING-SPEC.md v1.0, ARCHITECTURE.md v1.2
+**Dasar:** DECISION-REGISTER.md, NUMBERING-SPEC.md, ARCHITECTURE.md
 
 ---
 

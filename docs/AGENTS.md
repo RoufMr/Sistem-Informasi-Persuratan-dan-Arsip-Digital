@@ -1,6 +1,6 @@
 ﻿# AGENTS.md
 
-**Versi:** 1.2
+**Versi:** 1.4
 **Tanggal:** 6 Desember 2026
 **Status:** Aktif — panduan operasional agent AI
 
@@ -35,9 +35,10 @@ Tujuan utama aplikasi adalah mengelola persuratan dan arsip digital yang mencaku
 |------|--------|--------|
 | `docs/DECISION-REGISTER.md` | Sumber tunggal keputusan bisnis dan teknis; menimpa PRD bila bertentangan | **Aktif** |
 | `docs/NUMBERING-SPEC.md` | Sumber tunggal semua hal penomoran surat | **Aktif** |
+| `docs/PERMISSION-MATRIX.md` | Sumber tunggal otorisasi (permission, role, aturan pengaman) | **Aktif** |
 | `docs/ERD.md` | Skema database resmi (v1.2) | **Aktif** |
-| `docs/ARCHITECTURE.md` | Desain arsitektur aplikasi (v1.2) | **Aktif** |
-| `docs/PRD_Sistem_Persuratan_Arsip_Digital_Kemenhaj_Tabanan.md` | Konteks bisnis dan requirement (v1.1); bila bertentangan dengan Register, Register yang berlaku | **Aktif** |
+| `docs/ARCHITECTURE.md` | Desain arsitektur aplikasi (v1.3) | **Aktif** |
+| `docs/PRD_Sistem_Persuratan_Arsip_Digital_Kemenhaj_Tabanan.md` | Konteks bisnis dan requirement (v1.2); bila bertentangan dengan Register, Register yang berlaku | **Aktif** |
 | `docs/KEMENHAJ-CONFIRMATION-QUESTIONS.md` | Pertanyaan terbuka ke Kemenhaj | **Aktif** |
 | `docs/archive/REQUIREMENT-ANALYSIS.md` | Analisis awal — arsip, jangan digunakan | **SUPERSEDED** |
 | `docs/archive/REQUIREMENT-DECISIONS.md` | Keputusan awal — arsip, jangan digunakan | **SUPERSEDED** |
@@ -51,14 +52,14 @@ Urutan sumber kebenaran (**diperbarui 6 Des 2026**):
 
 1. Requirement eksplisit dari user pada percakapan saat ini.
 2. `docs/DECISION-REGISTER.md` (keputusan final; menimpa PRD bila bertentangan).
-3. `docs/NUMBERING-SPEC.md` (semua hal penomoran surat).
+3. `docs/NUMBERING-SPEC.md` dan `docs/PERMISSION-MATRIX.md` (penomoran dan otorisasi).
 4. `docs/ERD.md` dan `docs/ARCHITECTURE.md`.
 5. `docs/PRD_Sistem_Persuratan_Arsip_Digital_Kemenhaj_Tabanan.md` (konteks bisnis).
 6. Laravel conventions, lalu best practice umum.
 
 Dokumen berstatus **SUPERSEDED** (`docs/archive/REQUIREMENT-ANALYSIS.md`, `docs/archive/REQUIREMENT-DECISIONS.md`, `docs/archive/REQUIREMENT-DECISIONS-REVIEW.md`) hanya arsip — **jangan dijadikan acuan implementasi**.
 
-Agent WAJIB membaca **DECISION-REGISTER.md, NUMBERING-SPEC.md, ERD.md, dan ARCHITECTURE.md** sebelum mengimplementasikan fitur yang berkaitan dengan requirement bisnis. PRD dibaca untuk konteks bisnis tambahan.
+Agent WAJIB membaca **DECISION-REGISTER.md, NUMBERING-SPEC.md, ERD.md, dan ARCHITECTURE.md** sebelum mengimplementasikan fitur yang berkaitan dengan requirement bisnis; **PERMISSION-MATRIX.md** wajib dibaca untuk fitur yang menyangkut akses, role, atau permission. PRD dibaca untuk konteks bisnis tambahan.
 
 Jika terjadi konflik antara dokumen-dokumen di atas, gunakan urutan prioritas di atas.
 
@@ -273,6 +274,8 @@ hanya karena URL tersebut diketahui.
 
 Policy/permission harus memverifikasi akses.
 
+Daftar permission final, matriks role, dan aturan pengaman ada di `docs/PERMISSION-MATRIX.md` (sumber tunggal otorisasi).
+
 ---
 
 # 11. File Upload
@@ -305,8 +308,10 @@ Minimal:
 - download (termasuk redirect external_link)
 - status change
 - number change
+- export
 - login
 - logout
+- permission_change
 - configuration change
 
 Audit log tidak boleh mudah dihapus oleh operator biasa. Hardening: cabut hak UPDATE/DELETE dari user database aplikasi atau pasang trigger penolak.
@@ -361,7 +366,7 @@ Hindari memasukkan business logic kompleks ke controller.
 
 Sebelum mengimplementasikan fitur baru:
 
-1. Baca DECISION-REGISTER.md dan NUMBERING-SPEC.md.
+1. Baca DECISION-REGISTER.md, NUMBERING-SPEC.md, dan PERMISSION-MATRIX.md.
 2. Cari requirement terkait.
 3. Periksa ERD.md dan ARCHITECTURE.md.
 4. Periksa PRD untuk konteks bisnis.
@@ -468,6 +473,9 @@ Jangan melakukan hal-hal berikut:
 7. **Jangan menggunakan `current_sequence` atau `year` di tabel `numbering_rules`** — kolom-kolom ini dihapus di v1.1. Counter ada di `numbering_sequences`.
 8. **Jangan menggunakan `document_category` di `numbering_rules`** — kolom ini dihapus. Gunakan `numbering_rule_categories`.
 9. **Jangan tambahkan kolom `status` di `dispositions`** — kolom ini dihapus di v1.1 (DEC-Q08 revisi).
+10. **Jangan memeriksa nama role** (`if ($user->role === ...)`). Gunakan `$user->can('permission')` (DEC-A20-auth, DEC-P01).
+11. **Jangan membuat permission per modul `letters.*`**. Gunakan `documents.*` (DEC-P01; lihat PERMISSION-MATRIX.md §3).
+12. **Jangan membuat rute UI yang membuat `external_link`**. Hanya layanan import (G7, DEC-Q16).
 
 ---
 
@@ -478,4 +486,6 @@ Jangan melakukan hal-hal berikut:
 | 1.0 | 19 November 2026 | Dibuat | Panduan awal untuk agent AI |
 | 1.1 | 6 Desember 2026 | Tambah Peta Dokumen; perbarui §1 dan §2 (urutan sumber kebenaran: Register, NUMBERING-SPEC, ERD/ARCH, PRD); perbarui §4 (format terkonfirmasi KK.17.03; uniqueness per seri+tahun+sequence_number; hapus contoh Kw.17/SI); perbarui §8 (seri, travel_orders dari Surat Tugas, external_link); tambah §21 Anti-pattern | Terapkan patch ERD-v1.1-DELTA.md bagian D; keputusan owner 6 Des 2026 |
 | 1.2 | 6 Desember 2026 | §2 diganti ringkasan rujuk ke §1; §4 perbaiki kalimat format lama; Peta Dokumen update ERD/ARCH ke v1.2; header ke v1.2 | Langkah 6 review + kerapian |
+| 1.3 | 6 Desember 2026 | Peta Dokumen tambah PERMISSION-MATRIX.md; §1 butir 3 mencakup PERMISSION-MATRIX (penomoran dan otorisasi); §10 tambah rujukan; §21 tambah anti-pattern 10–12 | Integrasikan PERMISSION-MATRIX.md v1.0 |
+| 1.4 | 6 Desember 2026 | §15 langkah 1 mencakup PERMISSION-MATRIX.md; §12 daftar Minimal tambah export dan permission_change | Perapian |
 

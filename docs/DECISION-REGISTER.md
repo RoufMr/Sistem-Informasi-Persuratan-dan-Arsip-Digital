@@ -1,7 +1,7 @@
 ﻿# DECISION REGISTER
 # Sistem Informasi Persuratan dan Arsip Digital Kemenhaj Kabupaten Tabanan
 
-**Versi:** 3.1
+**Versi:** 3.2
 **Tanggal:** 6 Desember 2026
 **Status:** Aktif — sumber tunggal keputusan; menimpa PRD bila bertentangan
 **Sumber:** PRD v1.0, REQUIREMENT-DECISIONS.md v3.1, Konfirmasi Kemenhaj Tabanan, keputusan Owner 6 Des 2026
@@ -62,7 +62,7 @@
 | DEC-Q14-auto | Apakah Cuti menggunakan automatic numbering jika nomor tersedia? | PC | PENDING | — | — | Mekanisme pemberian nomor Cuti belum ditetapkan | Tidak ada seeder numbering_rules untuk Cuti | NONE | Jangan asumsikan Cuti pakai AUTO mode |
 | DEC-A20 | Status dokumen: 6 nilai, berlaku universal per modul | FTD | FINAL | PRD + KEMENHAJ | PRD v1.0; Belum terdokumentasi — mohon dilengkapi (KEMENHAJ bagian) | Alur kerja dokumen terdefinisi | documents.status enum | NONE | salah_nomor Surat Masuk = input error operator |
 | DEC-A20-trans | State transitions terdefinisi (draft→..→final, koreksi, batal) | FTD | FINAL | PRD | PRD v1.0 | Alur kerja jelas | State machine di service layer | NONE | batal adalah terminal state |
-| DEC-A20-auth | Koreksi/batal via permission, bukan hardcode role | FBD | FINAL | KEMENHAJ | Belum terdokumentasi — mohon dilengkapi | Semua role dengan permission bisa koreksi/batal | documents.correct, documents.cancel, documents.finalize | NONE | Nama permission jamak (documents.*) |
+| DEC-A20-auth | Koreksi/batal via permission, bukan hardcode role | FBD | FINAL | KEMENHAJ | Belum terdokumentasi — mohon dilengkapi | Semua role dengan permission bisa koreksi/batal | documents.correct, documents.cancel, documents.finalize | NONE | Nama permission jamak (documents.*). Daftar lengkap permission: PERMISSION-MATRIX.md |
 | DEC-Q10 | Operator boleh edit dokumen operator lain (permission-based) | FBD | FINAL | KEMENHAJ | Belum terdokumentasi — mohon dilengkapi | Kolaboratif, tidak ada ownership-lock | Laravel Policy: cek permission bukan created_by | NONE | |
 | DEC-AuditEdit | Setiap perubahan dokumen wajib meninggalkan riwayat lengkap | FBD | FINAL | KEMENHAJ | Belum terdokumentasi — mohon dilengkapi | Riwayat who/when/what/change/reason | audit_logs dengan notes wajib diisi saat edit orang lain | NONE | |
 | DEC-Q16 | File baru di storage lokal (storage/app/private). Tautan Google Drive hanya untuk data lama hasil import, dibuat hanya oleh proses import (storage_type=external_link). | FBD | FINAL | OWNER | Owner proyek, 6 Des 2026 (percakapan) — belum diverifikasi Kemenhaj | Cloud out of scope MVP; data lama tetap dapat diakses via tautan | Storage::disk('local'); external_url hanya di import; operator tidak bisa tambah tautan dari UI | NONE | Validasi URL: https, host drive.google.com atau docs.google.com |
@@ -90,12 +90,14 @@
 | DEC-N07 | Tidak ada pembatasan akses berdasarkan sifat Rahasia atau kategori Cuti; documents.view berlaku semua kategori | FBD | FINAL | OWNER | Owner proyek, 6 Des 2026 (percakapan) — belum diverifikasi Kemenhaj | Akses seragam per permission, bukan per sifat | Tidak ada filter tambahan di DocumentPolicy berdasarkan sifat | NONE | |
 | DEC-N08 | Dokumen hasil import ditandai needs_review bila ada anomali | FTD | FINAL | TECHNICAL | NUMBERING-SPEC.md §11; ERD.md §17 | Import anomali terdeteksi | documents.needs_review TINYINT(1) default 0 | NONE | |
 | DEC-N09 | Nomor wajib sebelum final hanya untuk Surat Keluar, Surat Tugas, SPD | FTD | FINAL | TECHNICAL | NUMBERING-SPEC.md §5; ARCHITECTURE.md §6.3 | Cuti dan SK/SE bisa final tanpa nomor | DocumentService: validasi nomor sebelum status final hanya untuk 3 kategori | NONE | Menggantikan usulan NR-01 |
-
+| DEC-P01 | Satu keluarga permission `documents.*` tanpa permission per modul; `letters.*` dihapus | FTD | FINAL | TECHNICAL | PERMISSION-MATRIX.md §2, §3 | Dua keluarga permission tumpang tindih; DEC-N07 tidak membedakan akses per kategori | Hapus letters.incoming/outgoing/dispose; tambah documents.override_snapshot, import.manage, masterdata.manage, roles.manage, settings.manage | NONE | Daftar lengkap 21 permission di PERMISSION-MATRIX.md §3 |
+| DEC-P02 | Pemetaan role awal (Administrator, Operator/TU, Pimpinan, Viewer) sesuai PERMISSION-MATRIX §4; dapat diubah lewat UI. Operator memegang finalize, correct, cancel, override_snapshot, delete (draft) dengan alasan wajib. Pimpinan = Viewer + ekspor. | FBD | FINAL | OWNER | Owner proyek, 6 Des 2026 (percakapan) — belum diverifikasi Kemenhaj; P-02, P-03 dikonfirmasi eksplisit | Nilai awal seeder role × permission | Matriks PERMISSION-MATRIX.md §4; seeder hanya saat instalasi awal | NONE | Bukti: PERMISSION-MATRIX.md §4, §11 (P-02, P-03) |
+| DEC-P03 | Aturan pengaman G1–G10 (lihat PERMISSION-MATRIX §6), termasuk: soft delete hanya untuk status draft; ubah/unggah pada dokumen final butuh documents.finalize | FTD | FINAL | TECHNICAL (P-04 dan P-05 dikonfirmasi OWNER 6 Des 2026) | PERMISSION-MATRIX.md §5, §6, §11 | Pengaman di luar permission (anti-eskalasi, append-only, external_link hanya import, dst.) | Guard di service layer; tanpa roles.is_system (G2 berbasis permission) | NONE | P-04, P-05, P-06 s/d P-09 lihat PERMISSION-MATRIX.md §11 |
 ---
 
 **FINAL TECHNICAL DECISIONS (FTD) — tidak butuh konfirmasi bisnis:**
 
-DEC-Q01, DEC-A19, DEC-Q03-schema, DEC-Q18-schema, DEC-Q04, DEC-A04, DEC-Q06, DEC-Schema-ny, DEC-FD18, DEC-FD17, DEC-Q12-arch, DEC-A20, DEC-A20-trans, DEC-A06, DEC-A17, DEC-A11, DEC-Q15-arch, DEC-Q15-val, DEC-AuthArch, DEC-Q07-schema, DEC-A08, DEC-N01, DEC-N02, DEC-N03, DEC-N08, DEC-N09, DEC-Q17-mech
+DEC-Q01, DEC-A19, DEC-Q03-schema, DEC-Q18-schema, DEC-Q04, DEC-A04, DEC-Q06, DEC-Schema-ny, DEC-FD18, DEC-FD17, DEC-Q12-arch, DEC-A20, DEC-A20-trans, DEC-A06, DEC-A17, DEC-A11, DEC-Q15-arch, DEC-Q15-val, DEC-AuthArch, DEC-Q07-schema, DEC-A08, DEC-N01, DEC-N02, DEC-N03, DEC-N08, DEC-N09, DEC-Q17-mech, DEC-P01, DEC-P03
 
 ---
 
@@ -163,3 +165,4 @@ DEC-Q01, DEC-A19, DEC-Q03-schema, DEC-Q18-schema, DEC-Q04, DEC-A04, DEC-Q06, DEC
 | 2.1 | 19 November 2026 | Klarifikasi uniqueness dan Cuti numbering | Analisis ERD v1.0 |
 | 3.0 | 6 Desember 2026 | Tambah dua kolom (Dikonfirmasi oleh, Bukti/Referensi); terapkan patch ERD-v1.1-DELTA.md bagian C; revisi DEC-Q09, DEC-Q13, DEC-Q11, DEC-Q05, DEC-Q08, DEC-FD18, DEC-Q16, DEC-Q12-arch, DEC-A06; tambah DEC-N01 s/d DEC-N09; tambah RA-10 s/d RA-13; perbaiki DEC-FD17 (lock pada numbering_sequences, bukan numbering_rules.current_sequence); perbaiki DEC-Schema-ny (tambah sequence_number); perbaiki DEC-A20-auth (documents.* jamak); perbaiki pending (N-01 s/d N-05 sebagai non-blocking-schema) | Jawaban owner 6 Des 2026; analisis workbook Excel; merge ERD-v1.1-DELTA.md |
 | 3.1 | 6 Desember 2026 | Perbaiki Bukti DEC-A06, DEC-N08, DEC-N09 (hapus rujukan ERD-v1.1-DELTA.md); tambah DEC-Q17-pol dan DEC-Q17-mech; ubah Dikonfirmasi oleh DEC-Q05/Q09/Q11/Q13 menjadi OWNER dengan catatan | Review langkah 3 |
+| 3.2 | 6 Desember 2026 | Tambah DEC-P01 (satu keluarga permission documents.*, letters.* dihapus), DEC-P02 (pemetaan role awal; OWNER), DEC-P03 (aturan pengaman G1–G10); DEC-A20-auth tambah rujukan PERMISSION-MATRIX.md; FTD list tambah DEC-P01, DEC-P03 | Integrasikan PERMISSION-MATRIX.md v1.0 |
