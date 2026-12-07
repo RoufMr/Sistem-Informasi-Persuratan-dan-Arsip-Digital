@@ -315,6 +315,7 @@ class SchemaTest extends TestCase
             'uk_nrc_rule_category',
             'uk_nrc_category_default',
             'uk_ale_al_emp',
+            'uk_document_version',
         ];
         foreach ($expected as $k) {
             $this->assertContains($k, $keys, "UNIQUE KEY '{$k}' tidak ditemukan");
@@ -445,6 +446,80 @@ class SchemaTest extends TestCase
         ]);
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('numbering_rules')->where('id', $ruleId)->delete();
+    }
+
+    // ----------------------------------------------------------------
+    // 13. uk_document_version — duplikat version ditolak; versi berbeda diizinkan
+    // ----------------------------------------------------------------
+
+    public function test_uk_document_version_rejects_duplicate(): void
+    {
+        $uid = $this->mkUser();
+        $doc = $this->mkDoc($uid, 'outgoing_letter');
+        DB::table('document_files')->insert([
+            'document_id' => $doc,
+            'storage_type' => 'local',
+            'stored_name' => 'aaaaaaaa-0000-0000-0000-000000000001.pdf',
+            'path' => 'documents/outgoing_letter/2026/aaaaaaaa-0000-0000-0000-000000000001.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 1024,
+            'hash' => str_repeat('a', 64),
+            'version' => 1,
+            'status' => 'active',
+            'uploaded_by' => $uid,
+        ]);
+
+        $this->expectException(\Illuminate\Database\QueryException::class);
+
+        // Upload kedua dengan versi yang SAMA → ditolak uk_document_version
+        DB::table('document_files')->insert([
+            'document_id' => $doc,
+            'storage_type' => 'local',
+            'stored_name' => 'aaaaaaaa-0000-0000-0000-000000000002.pdf',
+            'path' => 'documents/outgoing_letter/2026/aaaaaaaa-0000-0000-0000-000000000002.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 2048,
+            'hash' => str_repeat('b', 64),
+            'version' => 1,
+            'status' => 'superseded',
+            'uploaded_by' => $uid,
+        ]);
+    }
+
+    public function test_uk_document_version_allows_different_versions_same_doc(): void
+    {
+        $uid = $this->mkUser();
+        $doc = $this->mkDoc($uid, 'outgoing_letter');
+
+        // version 1
+        DB::table('document_files')->insert([
+            'document_id' => $doc,
+            'storage_type' => 'local',
+            'stored_name' => 'bbbbbbbb-0000-0000-0000-000000000001.pdf',
+            'path' => 'documents/outgoing_letter/2026/bbbbbbbb-0000-0000-0000-000000000001.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 1024,
+            'hash' => str_repeat('c', 64),
+            'version' => 1,
+            'status' => 'superseded',
+            'uploaded_by' => $uid,
+        ]);
+
+        // version 2 — boleh
+        DB::table('document_files')->insert([
+            'document_id' => $doc,
+            'storage_type' => 'local',
+            'stored_name' => 'bbbbbbbb-0000-0000-0000-000000000002.pdf',
+            'path' => 'documents/outgoing_letter/2026/bbbbbbbb-0000-0000-0000-000000000002.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 2048,
+            'hash' => str_repeat('d', 64),
+            'version' => 2,
+            'status' => 'active',
+            'uploaded_by' => $uid,
+        ]);
+
+        $this->assertEquals(2, DB::table('document_files')->where('document_id', $doc)->count());
     }
 
     // ----------------------------------------------------------------

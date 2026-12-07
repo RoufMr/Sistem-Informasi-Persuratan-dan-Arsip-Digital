@@ -1,7 +1,7 @@
 ﻿# DECISION REGISTER
 # Sistem Informasi Persuratan dan Arsip Digital Kemenhaj Kabupaten Tabanan
 
-**Versi:** 3.3
+**Versi:** 3.4
 **Tanggal:** 7 Desember 2026
 **Status:** Aktif — sumber tunggal keputusan; menimpa PRD bila bertentangan
 **Dasar:** PRD, REQUIREMENT-DECISIONS.md (terarsip), Konfirmasi Kemenhaj Tabanan, keputusan Owner, IMPORT-MAPPING.md
@@ -96,11 +96,12 @@
 | DEC-I01 | Migrasi awal workbook lewat perintah CLI `import:legacy-workbook` (dry-run lalu apply, berkas resolusi CSV, idempoten lewat `legacy_source`); UI impor ditunda P1 | FTD | FINAL | TECHNICAL (diterima OWNER 7 Des 2026) | Bukti: IMPORT-MAPPING.md §10, §13 (I-01) | Impor data lama berjalan tanpa UI dan tanpa staging | Perintah artisan satu kali pakai; UNIQUE(documents.legacy_source) untuk idempotensi; tanpa tabel staging | NONE | |
 | DEC-I02 | Baris lama berstatus `lengkap`, bukan `final`; aturan warna sel hanya petunjuk tambahan | FBD | FINAL | OWNER | "Owner proyek, 7 Des 2026 (percakapan) — belum diverifikasi Kemenhaj" | Bukti: IMPORT-MAPPING.md §4, §13 (I-02) | Arsip lama tidak langsung terkunci; penguncian belakangan oleh pemegang `documents.finalize` | Warna sel (kuning/hijau/merah) memetakan belum_lengkap/salah_nomor/batal; tanpa warna = lengkap | NONE | |
 | DEC-I03 | Aturan data lama: nomor ber`Kw` tanpa `Kk` dicatat tanpa seri; duplikat seri → tanggal paling awal memegang urutan; nomor tanpa urutan terurai tidak ikut menentukan counter; Surat Tugas lama tanpa pegawai (nol baris pivot) | FTD | FINAL | TECHNICAL (diterima OWNER 7 Des 2026) | Bukti: IMPORT-MAPPING.md §5.3, §6, §10, §13 (I-04…I-07) | Nomor instansi lain tetap tercatat; konflik lama teratasi tanpa input operator | `numbering_rule_id`/`sequence_number` NULL untuk nomor tanpa seri; counter hanya dari `sequence_number` terurai; `assignment_letter_employees` nol baris untuk Surat Tugas lama | NONE | Pegawai Surat Tugas lama diisi saat koreksi manual |
+| DEC-D01 | UNIQUE(document_id, version) pada document_files mencegah versi ganda saat upload paralel | FTD | FINAL | TECHNICAL (disetujui OWNER 7 Des 2026) | Bukti: ERD.md document_files | Versi file per dokumen unik; versi lama tidak tertimpa | `UNIQUE KEY uk_document_version (document_id, version)` pada tabel document_files; menggantikan index non-uniq document_id+version | NONE | |
 ---
 
 **FINAL TECHNICAL DECISIONS (FTD) — tidak butuh konfirmasi bisnis:**
 
-DEC-Q01, DEC-A19, DEC-Q03-schema, DEC-Q18-schema, DEC-Q04, DEC-A04, DEC-Q06, DEC-Schema-ny, DEC-FD18, DEC-FD17, DEC-Q12-arch, DEC-A20, DEC-A20-trans, DEC-A06, DEC-A17, DEC-A11, DEC-Q15-arch, DEC-Q15-val, DEC-AuthArch, DEC-Q07-schema, DEC-A08, DEC-N01, DEC-N02, DEC-N03, DEC-N08, DEC-N09, DEC-Q17-mech, DEC-P01, DEC-P03, DEC-I01, DEC-I03
+DEC-Q01, DEC-A19, DEC-Q03-schema, DEC-Q18-schema, DEC-Q04, DEC-A04, DEC-Q06, DEC-Schema-ny, DEC-FD18, DEC-FD17, DEC-Q12-arch, DEC-A20, DEC-A20-trans, DEC-A06, DEC-A17, DEC-A11, DEC-Q15-arch, DEC-Q15-val, DEC-AuthArch, DEC-Q07-schema, DEC-A08, DEC-N01, DEC-N02, DEC-N03, DEC-N08, DEC-N09, DEC-Q17-mech, DEC-P01, DEC-P03, DEC-I01, DEC-I03, DEC-D01
 
 ---
 
@@ -172,3 +173,4 @@ DEC-Q01, DEC-A19, DEC-Q03-schema, DEC-Q18-schema, DEC-Q04, DEC-A04, DEC-Q06, DEC
 | 3.1 | 6 Desember 2026 | Perbaiki Bukti DEC-A06, DEC-N08, DEC-N09 (hapus rujukan ERD-v1.1-DELTA.md); tambah DEC-Q17-pol dan DEC-Q17-mech; ubah Dikonfirmasi oleh DEC-Q05/Q09/Q11/Q13 menjadi OWNER dengan catatan | Review langkah 3 |
 | 3.2 | 6 Desember 2026 | Tambah DEC-P01 (satu keluarga permission documents.*, letters.* dihapus), DEC-P02 (pemetaan role awal; OWNER), DEC-P03 (aturan pengaman G1–G10); DEC-A20-auth tambah rujukan PERMISSION-MATRIX.md; FTD list tambah DEC-P01, DEC-P03 | Integrasikan PERMISSION-MATRIX.md v1.0 |
 | 3.3 | 7 Desember 2026 | Tambah DEC-I01 (migrasi awal via CLI import:legacy-workbook, idempoten, UI impor P1), DEC-I02 (baris lama berstatus lengkap; OWNER), DEC-I03 (aturan nomor Kw tanpa Kk, duplikat seri, counter, Surat Tugas lama tanpa pegawai); FTD list tambah DEC-I01, DEC-I03; PENDING tambah catatan I-03/I-06 bergantung G2-07/G2-03; baris Sumber diganti Dasar tanpa nomor versi | Integrasi IMPORT-MAPPING.md v1.0 |
+| 3.4 | 7 Desember 2026 | Tambah DEC-D01 (UNIQUE(document_id, version) pada document_files mencegah versi ganda saat upload paralel; disetujui OWNER 7 Des 2026); FTD list tambah DEC-D01 | Keputusan OWNER 7 Des 2026; ERD.md v1.4 |

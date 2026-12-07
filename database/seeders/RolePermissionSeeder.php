@@ -48,13 +48,13 @@ class RolePermissionSeeder extends Seeder
         foreach ($matrix as $roleName => $permissionNames) {
             $roleId = DB::table('roles')->where('name', $roleName)->value('id');
             if (!$roleId) {
-                continue;
+                throw new \RuntimeException("RolePermissionSeeder: role '{$roleName}' tidak ditemukan di tabel roles. Pastikan RoleSeeder sudah berjalan.");
             }
 
             foreach ($permissionNames as $permName) {
                 $permId = DB::table('permissions')->where('name', $permName)->value('id');
                 if (!$permId) {
-                    continue;
+                    throw new \RuntimeException("RolePermissionSeeder: permission '{$permName}' tidak ditemukan di tabel permissions. Pastikan PermissionSeeder sudah berjalan.");
                 }
 
                 // Hanya tambah — tidak hapus (INSERT IGNORE semantik)

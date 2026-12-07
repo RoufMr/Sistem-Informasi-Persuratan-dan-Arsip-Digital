@@ -1,9 +1,9 @@
 ﻿# ENTITY RELATIONSHIP DIAGRAM (ERD)
 # Sistem Informasi Persuratan dan Arsip Digital Kemenhaj Kabupaten Tabanan
 
-**Versi:** 1.3
+**Versi:** 1.4
 **Tanggal:** 7 Desember 2026
-**Status:** Draft v1.3 — menunggu review owner
+**Status:** Aktif — DEC-D01 (uk_document_version) disetujui OWNER 7 Desember 2026
 **Dasar:** DECISION-REGISTER.md, NUMBERING-SPEC.md, ARCHITECTURE.md, IMPORT-MAPPING.md
 
 ---
@@ -595,6 +595,9 @@ File lampiran dokumen. Mendukung storage lokal dan tautan eksternal (hanya untuk
 
 Constraint:
 ```sql
+UNIQUE KEY uk_document_version (document_id, version)
+-- Mencegah versi ganda saat upload paralel (DEC-D01, disetujui OWNER 7 Des 2026)
+
 CHECK (
   (storage_type = 'local'
      AND stored_name IS NOT NULL AND path IS NOT NULL AND mime_type IS NOT NULL
@@ -605,7 +608,7 @@ CHECK (
 -- MySQL 8.0.16+ / MariaDB 10.2.1+
 ```
 
-Index: `UK(stored_name)`, `IDX(document_id, status)`, `IDX(document_id, version)`, `IDX(uploaded_by)`, `IDX(hash)`
+Index: `UK(stored_name)`, `UK(document_id, version)`, `IDX(document_id, status)`, `IDX(uploaded_by)`, `IDX(hash)`
 
 **Design note:**
 - File baru **selalu** diupload ke storage lokal server (DEC-Q16).
@@ -1047,17 +1050,6 @@ Nomor wajib sebelum `final` hanya untuk `outgoing_letter`, `assignment_letter`, 
 
 Tabel staging impor (`import_batches`, `import_rows`) hanya dibuat **bila UI impor (P1) dibangun** (IMPORT-MAPPING.md §13, asumsi I-01). Migrasi awal workbook 2026 berjalan lewat perintah CLI `import:legacy-workbook` tanpa staging; tidak ada perubahan skema saat ini.
 
-### TODO-OWNER — UNIQUE(document_id, version) pada document_files
-
-**Usulan — menunggu persetujuan.**
-
-Untuk mencegah versi ganda saat upload paralel (dua upload bersamaan mendapat `version` yang sama), dapat ditambahkan constraint:
-
-```sql
-UNIQUE KEY uk_document_version (document_id, version)
-```
-
-<!-- TODO-OWNER: usulan, menunggu persetujuan -->
 ---
 
 ## Riwayat Perubahan
@@ -1069,3 +1061,4 @@ UNIQUE KEY uk_document_version (document_id, version)
 | 1.2 | 6 Desember 2026 | Tambah entitas signatories dan letter_templates di Mermaid; relasi letter_types dan users ke letter_templates; perbaiki TODO-OWNER block (karakter kontrol, backtick, teks literal); perbarui header ke v1.2 dan Dasar ke v3.1 | Langkah 5 review + kerapian |
 | 1.3 | 7 Desember 2026 | `documents.legacy_source` diberi UNIQUE (uk_legacy_source, NULL diizinkan) dengan format kunci `{tahun}:{SHEET}!R{baris}` (IMPORT-MAPPING.md U5, asumsi I-08); index documents tambah UK(legacy_source); Pending Items tambah catatan tabel staging impor (P1) tanpa perubahan skema; Dasar tambah IMPORT-MAPPING.md | Integrasi IMPORT-MAPPING.md v1.0 |
 | 1.3 (patch) | 7 Desember 2026 | Perbaiki sintaks Mermaid: tambah kurung penutup `}` entitas `audit_logs`; ubah atribut key ganda `FK UK` → `FK,UK` pada 6 entitas (outgoing_letters, incoming_letters, travel_orders, assignment_letters, decrees, leave_requests) | Perbaikan sintaks diagram |
+| 1.4 | 7 Desember 2026 | `document_files` ditambah constraint `UNIQUE KEY uk_document_version (document_id, version)` di bagian Constraint dan Index (menggantikan `IDX(document_id, version)`); blok TODO-OWNER terkait dihapus dari Pending Items | Disetujui OWNER 7 Desember 2026 (DEC-D01 di DECISION-REGISTER.md v3.4) |

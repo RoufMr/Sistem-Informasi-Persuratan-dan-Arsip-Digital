@@ -199,8 +199,10 @@ return new class extends Migration
             $table->foreign('document_id')->references('id')->on('documents');
             $table->foreign('uploaded_by')->references('id')->on('users');
 
+            // DEC-D01: versi unik per dokumen — mencegah versi ganda saat upload paralel
+            $table->unique(['document_id', 'version'], 'uk_document_version');
+
             $table->index(['document_id', 'status'], 'idx_df_doc_status');
-            $table->index(['document_id', 'version'], 'idx_df_doc_version');
             $table->index('uploaded_by');
             $table->index('hash');
         });

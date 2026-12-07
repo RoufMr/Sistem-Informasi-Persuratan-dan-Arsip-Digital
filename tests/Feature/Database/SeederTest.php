@@ -220,4 +220,173 @@ class SeederTest extends TestCase
             $this->assertNull($emp->unit_id,         "unit_id '{$emp->name}' harus NULL");
         }
     }
+
+    // ----------------------------------------------------------------
+    // DB-1c: Isi persis (PERMISSION-MATRIX §3/§4, NUMBERING-SPEC,
+    // ERD §9/§26, IMPORT-MAPPING §2)
+    // ----------------------------------------------------------------
+
+    /**
+     * (a) 21 nama permission = PERMISSION-MATRIX.md §3 (sebagai himpunan).
+     */
+    public function test_permission_names_exact_set_matches_matrix_section_3(): void
+    {
+        $expected = [
+            'documents.view', 'documents.create', 'documents.update', 'documents.upload',
+            'documents.export', 'documents.finalize', 'documents.correct', 'documents.cancel',
+            'documents.override_snapshot', 'documents.delete',
+            'dispositions.manage',
+            'employees.manage', 'masterdata.manage', 'numbering.manage', 'import.manage',
+            'users.manage', 'roles.manage', 'settings.manage', 'audit.view',
+            'templates.manage',
+            'documents.generate',
+        ];
+        $actual = DB::table('permissions')->pluck('name')->toArray();
+
+        $this->assertSame(
+            [],
+            array_values(array_diff($expected, $actual)),
+            'Permission hilang: ' . implode(', ', array_diff($expected, $actual))
+        );
+        $this->assertSame(
+            [],
+            array_values(array_diff($actual, $expected)),
+            'Permission ekstra: ' . implode(', ', array_diff($actual, $expected))
+        );
+    }
+
+    /**
+     * (b) Himpunan permission tiap role = PERMISSION-MATRIX.md §4.
+     */
+    public function test_role_permission_sets_match_matrix_section_4(): void
+    {
+        $expected = [
+            'administrator' => [
+                'documents.view', 'documents.create', 'documents.update', 'documents.upload',
+                'documents.export', 'documents.finalize', 'documents.correct', 'documents.cancel',
+                'documents.override_snapshot', 'documents.delete',
+                'dispositions.manage',
+                'employees.manage', 'masterdata.manage', 'numbering.manage', 'import.manage',
+                'users.manage', 'roles.manage', 'settings.manage', 'audit.view',
+                'templates.manage',
+                'documents.generate',
+            ],
+            'operator' => [
+                'documents.view', 'documents.create', 'documents.update', 'documents.upload',
+                'documents.export', 'documents.finalize', 'documents.correct', 'documents.cancel',
+                'documents.override_snapshot', 'documents.delete',
+                'dispositions.manage',
+                'documents.generate',
+            ],
+            'pimpinan' => [
+                'documents.view', 'documents.export',
+            ],
+            'viewer' => [
+                'documents.view',
+            ],
+        ];
+
+        foreach ($expected as $roleName => $permNames) {
+            $actual = DB::table('permission_role')
+                ->join('roles', 'roles.id', '=', 'permission_role.role_id')
+                ->join('permissions', 'permissions.id', '=', 'permission_role.permission_id')
+                ->where('roles.name', $roleName)
+                ->pluck('permissions.name')->toArray();
+
+            $this->assertSame(
+                [],
+                array_values(array_diff($permNames, $actual)),
+                "Role '{$roleName}' kehilangan permission: " . implode(', ', array_diff($permNames, $actual))
+            );
+            $this->assertSame(
+                [],
+                array_values(array_diff($actual, $permNames)),
+                "Role '{$roleName}' punya permission ekstra: " . implode(', ', array_diff($actual, $permNames))
+            );
+        }
+    }
+
+    /**
+     * (c) numbering_rules: prefix, pattern, reset_period, padding, start_sequence.
+     */
+    public function test_numbering_rules_exact_values(): void
+    {
+        $rules = DB::table('numbering_rules')->get()->keyBy('code');
+
+        $this->assertEqualsCanonicalizing(['S', 'ST', 'BA'], $rules->keys()->toArray());
+        $this->assertCount(3, $rules);
+
+        foreach (['S', 'ST', 'BA'] as $code) {
+            $rule = $rules[$code];
+            $this->assertSame("{$code}-", $rule->prefix, "Prefix seri {$code} salah");
+            $this->assertSame("{$code}-{sequence}/KK.17.03/{year}", $rule->pattern, "Pattern seri {$code} salah");
+            $this->assertSame('yearly', $rule->reset_period, "reset_period seri {$code} salah");
+            $this->assertEquals(2, $rule->padding, "padding seri {$code} salah");
+            $this->assertEquals(1, $rule->start_sequence, "start_sequence seri {$code} salah");
+        }
+    }
+
+    /**
+     * (d) letter_types: kode, kategori, dan seri bawaan sesuai ERD §9.
+     */
+    public function test_letter_types_codes_categories_and_default_series(): void
+    {
+        $expected = [
+            'SD'   => ['category' => 'outgoing_letter', 'default_series' => null],
+            'BA'   => ['category' => 'outgoing_letter', 'default_series' => 'BA'],
+            'SK'   => ['category' => 'decree',         'default_series' => null],
+            'SE'   => ['category' => 'decree',         'default_series' => null],
+            'SKET' => ['category' => 'decree',         'default_series' => 'S'],
+        ];
+
+        $rows = DB::table('letter_types')
+            ->leftJoin('numbering_rules', 'numbering_rules.id', '=', 'letter_types.default_numbering_rule_id')
+            ->select('letter_types.code', 'letter_types.category', 'numbering_rules.code as series_code')
+            ->get();
+
+        $this->assertCount(5, $rows);
+        $byCode = $rows->keyBy('code');
+
+        foreach ($expected as $code => $exp) {
+            $this->assertArrayHasKey($code, $byCode->all(), "letter_type kode {$code} tidak ada");
+            $row = $byCode[$code];
+            $this->assertSame($exp['category'], $row->category, "Kategori {$code} salah");
+            $this->assertSame($exp['default_series'], $row->series_code, "Seri bawaan {$code} salah");
+        }
+    }
+
+    /**
+     * (e) positions: empat nama jabatan persis; settings: tepat satu key max_file_upload_mb = 10.
+     */
+    public function test_positions_exact_names(): void
+    {
+        $expected = [
+            'Kepala Kantor Kementerian Haji dan Umroh',
+            'Kasubag Tata Usaha Kemenhaj Kabupaten Tabanan',
+            'Pramubakti',
+            'Security',
+        ];
+        $actual = DB::table('positions')->pluck('name')->toArray();
+
+        $this->assertSame(
+            [],
+            array_values(array_diff($expected, $actual)),
+            'Jabatan hilang: ' . implode(', ', array_diff($expected, $actual))
+        );
+        $this->assertSame(
+            [],
+            array_values(array_diff($actual, $expected)),
+            'Jabatan ekstra: ' . implode(', ', array_diff($actual, $expected))
+        );
+        $this->assertCount(4, $actual);
+    }
+
+    public function test_settings_exactly_one_key_max_file_upload_mb_equals_10(): void
+    {
+        $this->assertEquals(1, DB::table('settings')->count(), 'settings harus tepat 1 baris');
+
+        $row = DB::table('settings')->where('key', 'max_file_upload_mb')->first();
+        $this->assertNotNull($row, 'key max_file_upload_mb tidak ada');
+        $this->assertSame('10', $row->value);
+    }
 }
