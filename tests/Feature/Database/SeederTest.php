@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Test DB-1: Seeder -- idempoten, jumlah, dan aturan bisnis.
+ * Test DB-1b: Seeder — idempoten, jumlah, aturan bisnis.
+ * Seeder dijalankan dua kali untuk membuktikan idempoten.
  */
 class SeederTest extends TestCase
 {
@@ -16,13 +17,12 @@ class SeederTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        // Jalankan seeder dua kali untuk membuktikan idempoten
         $this->artisan('db:seed');
         $this->artisan('db:seed');
     }
 
     // ----------------------------------------------------------------
-    // Test 9: Jumlah setelah seeder dua kali
+    // Jumlah setelah seeder dua kali
     // ----------------------------------------------------------------
 
     public function test_permissions_count_is_21(): void
@@ -35,6 +35,15 @@ class SeederTest extends TestCase
         $this->assertEquals(4, DB::table('roles')->count());
     }
 
+    public function test_role_names_exact(): void
+    {
+        $expected = ['administrator', 'operator', 'pimpinan', 'viewer'];
+        $actual   = DB::table('roles')->orderBy('name')->pluck('name')->toArray();
+        sort($actual);
+        sort($expected);
+        $this->assertEquals($expected, $actual);
+    }
+
     public function test_role_permission_total_is_36(): void
     {
         $this->assertEquals(36, DB::table('permission_role')->count());
@@ -43,29 +52,25 @@ class SeederTest extends TestCase
     public function test_administrator_has_21_permissions(): void
     {
         $roleId = DB::table('roles')->where('name', 'administrator')->value('id');
-        $count  = DB::table('permission_role')->where('role_id', $roleId)->count();
-        $this->assertEquals(21, $count);
+        $this->assertEquals(21, DB::table('permission_role')->where('role_id', $roleId)->count());
     }
 
     public function test_operator_has_12_permissions(): void
     {
         $roleId = DB::table('roles')->where('name', 'operator')->value('id');
-        $count  = DB::table('permission_role')->where('role_id', $roleId)->count();
-        $this->assertEquals(12, $count);
+        $this->assertEquals(12, DB::table('permission_role')->where('role_id', $roleId)->count());
     }
 
     public function test_pimpinan_has_2_permissions(): void
     {
         $roleId = DB::table('roles')->where('name', 'pimpinan')->value('id');
-        $count  = DB::table('permission_role')->where('role_id', $roleId)->count();
-        $this->assertEquals(2, $count);
+        $this->assertEquals(2, DB::table('permission_role')->where('role_id', $roleId)->count());
     }
 
     public function test_viewer_has_1_permission(): void
     {
         $roleId = DB::table('roles')->where('name', 'viewer')->value('id');
-        $count  = DB::table('permission_role')->where('role_id', $roleId)->count();
-        $this->assertEquals(1, $count);
+        $this->assertEquals(1, DB::table('permission_role')->where('role_id', $roleId)->count());
     }
 
     public function test_letter_natures_count_is_3(): void
@@ -88,6 +93,28 @@ class SeederTest extends TestCase
         $this->assertEquals(5, DB::table('numbering_rule_categories')->count());
     }
 
+    public function test_numbering_rule_categories_exactly_one_default_per_category(): void
+    {
+        $defaultRows = DB::table('numbering_rule_categories')
+            ->where('is_default', 1)
+            ->get();
+
+        // Harus ada persis 3 baris default (outgoing_letter, travel_order, assignment_letter)
+        $this->assertEquals(3, $defaultRows->count(), 'Harus ada 3 baris is_default=1');
+
+        // Setiap kategori punya paling banyak satu default
+        $byCategory = $defaultRows->groupBy('document_category');
+        foreach ($byCategory as $cat => $rows) {
+            $this->assertCount(1, $rows, "Kategori '{$cat}' punya lebih dari satu default");
+        }
+    }
+
+    public function test_numbering_rule_categories_no_is_default_zero(): void
+    {
+        $count = DB::table('numbering_rule_categories')->where('is_default', 0)->count();
+        $this->assertEquals(0, $count, 'is_default tidak boleh bernilai 0 — hanya 1 atau NULL');
+    }
+
     public function test_letter_types_count_is_5(): void
     {
         $this->assertEquals(5, DB::table('letter_types')->count());
@@ -103,82 +130,94 @@ class SeederTest extends TestCase
         $this->assertEquals(5, DB::table('employees')->count());
     }
 
-    public function test_import_user_count_is_1_inactive_no_role(): void
+    public function test_import_user_is_1_inactive_no_role(): void
     {
         $count = DB::table('users')->count();
         $this->assertEquals(1, $count, 'Harus tepat 1 user (sistem import)');
 
         $user = DB::table('users')->first();
+        $this->assertEquals('import@sipadu.invalid', $user->email);
         $this->assertEquals(0, $user->is_active, 'User import harus is_active = 0');
-
-        // Tanpa role
-        $roleCount = DB::table('role_user')->where('user_id', $user->id)->count();
-        $this->assertEquals(0, $roleCount, 'User import tidak boleh punya role');
+        $this->assertEquals(0, DB::table('role_user')->where('user_id', $user->id)->count(), 'User import tidak boleh punya role');
     }
 
     // ----------------------------------------------------------------
-    // Test 10: Aturan bisnis seeder
+    // Aturan bisnis seeder
     // ----------------------------------------------------------------
-
-    public function test_exactly_one_default_per_numbering_category(): void
-    {
-        $categories = DB::table('numbering_rule_categories')
-            ->select('document_category', DB::raw('COUNT(*) as cnt'))
-            ->where('is_default', 1)
-            ->groupBy('document_category')
-            ->get();
-
-        foreach ($categories as $row) {
-            $this->assertEquals(
-                1,
-                $row->cnt,
-                "Kategori '{$row->document_category}' memiliki lebih dari satu default"
-            );
-        }
-    }
 
     public function test_no_sangat_rahasia_in_letter_natures(): void
     {
-        $exists = DB::table('letter_natures')
-            ->where('name', 'like', '%sangat rahasia%')
-            ->orWhere('code', 'like', '%SANGAT%')
-            ->exists();
-        $this->assertFalse($exists, 'letter_natures tidak boleh mengandung Sangat Rahasia');
+        $this->assertFalse(
+            DB::table('letter_natures')->whereRaw("LOWER(name) LIKE '%sangat%rahasia%'")->exists(),
+            'letter_natures tidak boleh mengandung Sangat Rahasia'
+        );
     }
 
-    public function test_no_numbering_rule_for_cuti_sk_se_surat_masuk(): void
+    public function test_numbering_rules_only_allowed_codes(): void
     {
-        // Periksa berdasarkan kode seri yang tidak boleh ada (bukan LIKE substring pada nama)
-        // Seri yang ada: S, ST, BA -- tidak boleh ada kode untuk Cuti/SK/SE/Surat Masuk
-        $allowedCodes = ['S', 'ST', 'BA'];
-        $allCodes = DB::table('numbering_rules')->pluck('code')->toArray();
-
-        foreach ($allCodes as $code) {
-            $this->assertContains(
-                $code,
-                $allowedCodes,
-                "numbering_rules memiliki kode seri yang tidak diizinkan: '{$code}'"
-            );
+        $allowed = ['S', 'ST', 'BA'];
+        $all     = DB::table('numbering_rules')->pluck('code')->toArray();
+        foreach ($all as $code) {
+            $this->assertContains($code, $allowed, "Kode seri tidak diizinkan: '{$code}'");
         }
+        $this->assertCount(3, $all, 'numbering_rules harus tepat 3 seri');
+    }
 
-        // Pastikan hanya 3 seri
-        $this->assertCount(3, $allCodes, 'numbering_rules harus tepat 3 seri (S, ST, BA)');
-
-        // Verifikasi tidak ada document_category yang mengandung 'leave' atau 'incoming'
-        // di numbering_rule_categories
-        $badCategories = DB::table('numbering_rule_categories')
+    public function test_no_numbering_rule_category_for_leave_or_incoming(): void
+    {
+        $count = DB::table('numbering_rule_categories')
             ->whereIn('document_category', ['leave_request', 'incoming_letter'])
             ->count();
-        $this->assertEquals(0, $badCategories, 'Tidak boleh ada kategori cuti atau surat masuk di numbering_rule_categories');
+        $this->assertEquals(0, $count);
     }
 
-    public function test_import_user_cannot_login(): void
+    public function test_import_user_password_not_guessable(): void
     {
         $user = DB::table('users')->where('email', 'import@sipadu.invalid')->first();
         $this->assertNotNull($user);
-        $this->assertEquals(0, $user->is_active);
-        // Kata sandi tidak bisa ditebak (tidak sama dengan string kosong atau 'password')
         $this->assertFalse(\Illuminate\Support\Facades\Hash::check('', $user->password));
         $this->assertFalse(\Illuminate\Support\Facades\Hash::check('password', $user->password));
+        $this->assertFalse(\Illuminate\Support\Facades\Hash::check('import@sipadu.invalid', $user->password));
+    }
+
+    public function test_leave_type_names_exact(): void
+    {
+        $expected = ['Tahunan', 'Besar', 'Sakit', 'Alasan Penting', 'Melahirkan', 'Di Luar Tanggungan Negara'];
+        $actual   = DB::table('leave_types')->pluck('name')->toArray();
+        sort($expected);
+        sort($actual);
+        $this->assertEquals($expected, $actual);
+    }
+
+    public function test_employees_names_exact(): void
+    {
+        $expected = [
+            'Muh. Kodri, S. Ag',
+            'Naisah Astiawan, S.HI',
+            'Syifa Imani Balqis',
+            'Bagas Sakti Mubarok',
+            'M. Aufa Oktavin Ramadani',
+        ];
+        $actual = DB::table('employees')->pluck('name')->toArray();
+        sort($expected);
+        sort($actual);
+        $this->assertEquals($expected, $actual);
+    }
+
+    public function test_employees_non_null_positions_exactly_2(): void
+    {
+        $count = DB::table('employees')->whereNotNull('position_id')->count();
+        $this->assertEquals(2, $count, 'Tepat 2 pegawai punya jabatan (Kepala Kantor dan Kasubag TU)');
+    }
+
+    public function test_all_employees_other_fields_null(): void
+    {
+        $employees = DB::table('employees')->get();
+        foreach ($employees as $emp) {
+            $this->assertNull($emp->employee_number, "employee_number '{$emp->name}' harus NULL");
+            $this->assertNull($emp->rank,            "rank '{$emp->name}' harus NULL");
+            $this->assertNull($emp->grade,           "grade '{$emp->name}' harus NULL");
+            $this->assertNull($emp->unit_id,         "unit_id '{$emp->name}' harus NULL");
+        }
     }
 }

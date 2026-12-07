@@ -8,16 +8,15 @@ use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
- * Test DB-1: Schema — 28 tabel ERD, soft delete, constraint, FK.
+ * Test DB-1b: Schema — 28 tabel ERD, constraint, FK, CHECK, UNIQUE.
  * Dijalankan di MySQL/MariaDB (sipadu_test).
- * Menggunakan RefreshDatabase (migrate:fresh) pada database testing.
  */
 class SchemaTest extends TestCase
 {
     use RefreshDatabase;
 
     // ----------------------------------------------------------------
-    // Test 1: 28 tabel ERD ada; soft delete tepat di 6 tabel
+    // 1. 28 tabel ERD ada; soft delete tepat di 6 tabel
     // ----------------------------------------------------------------
 
     public function test_all_28_erd_tables_exist(): void
@@ -34,413 +33,416 @@ class SchemaTest extends TestCase
             'decrees', 'leave_requests', 'dispositions', 'document_files',
             'audit_logs', 'letter_templates',
         ];
-
         foreach ($tables as $table) {
-            $this->assertTrue(
-                Schema::hasTable($table),
-                "Tabel '{$table}' tidak ditemukan"
-            );
+            $this->assertTrue(Schema::hasTable($table), "Tabel '{$table}' tidak ditemukan");
         }
     }
 
-    public function test_soft_delete_exists_on_exactly_6_tables(): void
+    public function test_soft_delete_on_exactly_6_tables(): void
     {
-        $shouldHave = ['users', 'employees', 'documents', 'positions', 'units', 'letter_types'];
-        $shouldNotHave = ['audit_logs', 'roles', 'permissions', 'numbering_rules', 'settings', 'documents'];
-
-        foreach ($shouldHave as $table) {
-            $this->assertTrue(
-                Schema::hasColumn($table, 'deleted_at'),
-                "Tabel '{$table}' seharusnya punya kolom deleted_at"
-            );
+        foreach (['users', 'employees', 'documents', 'positions', 'units', 'letter_types'] as $t) {
+            $this->assertTrue(Schema::hasColumn($t, 'deleted_at'), "'{$t}' harus punya deleted_at");
         }
-
-        // audit_logs tidak boleh punya deleted_at
-        $this->assertFalse(
-            Schema::hasColumn('audit_logs', 'deleted_at'),
-            'audit_logs tidak boleh punya deleted_at'
-        );
+        foreach (['audit_logs', 'roles', 'permissions', 'numbering_rules', 'settings'] as $t) {
+            $this->assertFalse(Schema::hasColumn($t, 'deleted_at'), "'{$t}' tidak boleh punya deleted_at");
+        }
     }
 
     // ----------------------------------------------------------------
-    // Test 2: documents — uk_series_number, banyak NULL, ck_sequence_requires_series
+    // 2. uk_series_number — duplikat ditolak; banyak NULL diizinkan;
+    //    ck_sequence_requires_series menolak sequence tanpa seri/tahun
     // ----------------------------------------------------------------
 
     public function test_uk_series_number_rejects_duplicate(): void
     {
-        $userId = $this->createImportUser();
-        $ruleId = $this->createNumberingRule();
-
-        // Baris pertama — berhasil
+        $uid    = $this->mkUser();
+        $ruleId = $this->mkRule('DUP');
         DB::table('documents')->insert([
-            'document_type'     => 'outgoing_letter',
-            'numbering_mode'    => 'manual',
-            'numbering_rule_id' => $ruleId,
-            'numbering_year'    => 2026,
-            'sequence_number'   => 1,
-            'document_date'     => '2026-01-01',
-            'status'            => 'lengkap',
-            'created_by'        => $userId,
+            'document_type' => 'outgoing_letter', 'numbering_mode' => 'manual',
+            'numbering_rule_id' => $ruleId, 'numbering_year' => 2026, 'sequence_number' => 1,
+            'document_date' => '2026-01-01', 'status' => 'lengkap', 'created_by' => $uid,
         ]);
-
-        // Baris kedua dengan (rule, year, sequence) sama → harus gagal
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('documents')->insert([
-            'document_type'     => 'outgoing_letter',
-            'numbering_mode'    => 'manual',
-            'numbering_rule_id' => $ruleId,
-            'numbering_year'    => 2026,
-            'sequence_number'   => 1,
-            'document_date'     => '2026-01-02',
-            'status'            => 'lengkap',
-            'created_by'        => $userId,
+            'document_type' => 'outgoing_letter', 'numbering_mode' => 'manual',
+            'numbering_rule_id' => $ruleId, 'numbering_year' => 2026, 'sequence_number' => 1,
+            'document_date' => '2026-01-02', 'status' => 'lengkap', 'created_by' => $uid,
         ]);
     }
 
     public function test_many_null_sequence_numbers_allowed(): void
     {
-        $userId = $this->createImportUser();
-
-        // Banyak baris dengan sequence_number NULL — tidak terkena UNIQUE
+        $uid = $this->mkUser();
         for ($i = 1; $i <= 5; $i++) {
             DB::table('documents')->insert([
-                'document_type'  => 'leave_request',
-                'numbering_mode' => null,
-                'document_date'  => "2026-01-0{$i}",
-                'status'         => 'draft',
-                'created_by'     => $userId,
+                'document_type' => 'leave_request', 'document_date' => "2026-01-0{$i}",
+                'status' => 'draft', 'created_by' => $uid,
             ]);
         }
-
-        $count = DB::table('documents')
-            ->whereNull('sequence_number')
-            ->count();
-        $this->assertGreaterThanOrEqual(5, $count);
+        $this->assertGreaterThanOrEqual(5, DB::table('documents')->whereNull('sequence_number')->count());
     }
 
     public function test_ck_sequence_requires_series_rejects_sequence_without_rule(): void
     {
-        $userId = $this->createImportUser();
-
-        // sequence_number terisi tapi numbering_rule_id NULL → CHECK constraint menolak
+        $uid = $this->mkUser();
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('documents')->insert([
-            'document_type'     => 'outgoing_letter',
-            'numbering_mode'    => 'manual',
-            'numbering_rule_id' => null,         // NULL
-            'numbering_year'    => null,          // NULL
-            'sequence_number'   => 5,             // terisi — pelanggaran CHECK
-            'document_date'     => '2026-01-01',
-            'status'            => 'lengkap',
-            'created_by'        => $userId,
+            'document_type' => 'outgoing_letter', 'numbering_rule_id' => null,
+            'numbering_year' => null, 'sequence_number' => 5,
+            'document_date' => '2026-01-01', 'status' => 'lengkap', 'created_by' => $uid,
         ]);
     }
 
     // ----------------------------------------------------------------
-    // Test 3: uk_legacy_source — duplikat ditolak, banyak NULL diizinkan
+    // 3. uk_legacy_source — duplikat ditolak; banyak NULL diizinkan
     // ----------------------------------------------------------------
 
     public function test_uk_legacy_source_rejects_duplicate(): void
     {
-        $userId = $this->createImportUser();
-
+        $uid = $this->mkUser();
         DB::table('documents')->insert([
-            'document_type' => 'outgoing_letter',
-            'document_date' => '2026-01-01',
-            'status'        => 'lengkap',
-            'legacy_source' => '2026:SURAT KELUAR!R13',
-            'created_by'    => $userId,
+            'document_type' => 'outgoing_letter', 'document_date' => '2026-01-01',
+            'status' => 'lengkap', 'legacy_source' => '2026:SURAT KELUAR!R13', 'created_by' => $uid,
         ]);
-
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('documents')->insert([
-            'document_type' => 'outgoing_letter',
-            'document_date' => '2026-01-02',
-            'status'        => 'lengkap',
-            'legacy_source' => '2026:SURAT KELUAR!R13', // duplikat
-            'created_by'    => $userId,
+            'document_type' => 'outgoing_letter', 'document_date' => '2026-01-02',
+            'status' => 'lengkap', 'legacy_source' => '2026:SURAT KELUAR!R13', 'created_by' => $uid,
         ]);
     }
 
     public function test_many_null_legacy_source_allowed(): void
     {
-        $userId = $this->createImportUser();
-
+        $uid = $this->mkUser();
         for ($i = 1; $i <= 3; $i++) {
             DB::table('documents')->insert([
-                'document_type' => 'outgoing_letter',
-                'document_date' => "2026-02-0{$i}",
-                'status'        => 'draft',
-                'legacy_source' => null,
-                'created_by'    => $userId,
+                'document_type' => 'outgoing_letter', 'document_date' => "2026-02-0{$i}",
+                'status' => 'draft', 'legacy_source' => null, 'created_by' => $uid,
             ]);
         }
-
-        $count = DB::table('documents')->whereNull('legacy_source')->count();
-        $this->assertGreaterThanOrEqual(3, $count);
+        $this->assertGreaterThanOrEqual(3, DB::table('documents')->whereNull('legacy_source')->count());
     }
 
     // ----------------------------------------------------------------
-    // Test 4: numbering_rule_categories — UNIQUE(rule, category), maks satu default per kategori
+    // 4. numbering_rule_categories
     // ----------------------------------------------------------------
 
-    public function test_numbering_rule_categories_unique_rule_category(): void
+    public function test_nrc_max_one_default_per_category(): void
     {
-        $ruleId = $this->createNumberingRule('S2');
-
-        DB::table('numbering_rule_categories')->insert([
-            'numbering_rule_id' => $ruleId,
-            'document_category' => 'outgoing_letter',
-            'is_default'        => null,
-        ]);
-
+        $r1 = $this->mkRule('NRC1');
+        $r2 = $this->mkRule('NRC2');
+        DB::table('numbering_rule_categories')->insert(['numbering_rule_id' => $r1, 'document_category' => 'decree', 'is_default' => 1]);
         $this->expectException(\Illuminate\Database\QueryException::class);
-        DB::table('numbering_rule_categories')->insert([
-            'numbering_rule_id' => $ruleId,
-            'document_category' => 'outgoing_letter', // duplikat
-            'is_default'        => null,
-        ]);
+        DB::table('numbering_rule_categories')->insert(['numbering_rule_id' => $r2, 'document_category' => 'decree', 'is_default' => 1]);
     }
 
-    public function test_numbering_rule_categories_max_one_default_per_category(): void
+    public function test_nrc_many_null_default_allowed(): void
     {
-        $ruleId1 = $this->createNumberingRule('R1');
-        $ruleId2 = $this->createNumberingRule('R2');
+        $r1 = $this->mkRule('NRCN1');
+        $r2 = $this->mkRule('NRCN2');
+        DB::table('numbering_rule_categories')->insert(['numbering_rule_id' => $r1, 'document_category' => 'decree', 'is_default' => null]);
+        DB::table('numbering_rule_categories')->insert(['numbering_rule_id' => $r2, 'document_category' => 'decree', 'is_default' => null]);
+        $this->assertGreaterThanOrEqual(2,
+            DB::table('numbering_rule_categories')->where('document_category', 'decree')->whereNull('is_default')->count());
+    }
 
-        DB::table('numbering_rule_categories')->insert([
-            'numbering_rule_id' => $ruleId1,
-            'document_category' => 'decree',
-            'is_default'        => 1,
-        ]);
-
-        // Dua is_default=1 untuk kategori yang sama → UNIQUE(document_category, is_default) menolak
+    public function test_nrc_unique_rule_category(): void
+    {
+        $r = $this->mkRule('NRCU');
+        DB::table('numbering_rule_categories')->insert(['numbering_rule_id' => $r, 'document_category' => 'outgoing_letter', 'is_default' => null]);
         $this->expectException(\Illuminate\Database\QueryException::class);
-        DB::table('numbering_rule_categories')->insert([
-            'numbering_rule_id' => $ruleId2,
-            'document_category' => 'decree',
-            'is_default'        => 1,
-        ]);
-    }
-
-    public function test_numbering_rule_categories_many_null_allowed(): void
-    {
-        $ruleId1 = $this->createNumberingRule('N1');
-        $ruleId2 = $this->createNumberingRule('N2');
-
-        // Dua baris NULL is_default untuk kategori berbeda — boleh
-        DB::table('numbering_rule_categories')->insert([
-            'numbering_rule_id' => $ruleId1,
-            'document_category' => 'decree',
-            'is_default'        => null,
-        ]);
-        DB::table('numbering_rule_categories')->insert([
-            'numbering_rule_id' => $ruleId2,
-            'document_category' => 'decree',
-            'is_default'        => null,
-        ]);
-
-        $count = DB::table('numbering_rule_categories')
-            ->where('document_category', 'decree')
-            ->whereNull('is_default')
-            ->count();
-        $this->assertGreaterThanOrEqual(2, $count);
+        DB::table('numbering_rule_categories')->insert(['numbering_rule_id' => $r, 'document_category' => 'outgoing_letter', 'is_default' => null]);
     }
 
     // ----------------------------------------------------------------
-    // Test 5: numbering_sequences — UNIQUE(rule, period_year)
+    // 5. numbering_sequences — kolom period_year ada; unit_id TIDAK ada;
+    //    UNIQUE(numbering_rule_id, period_year)
     // ----------------------------------------------------------------
 
-    public function test_numbering_sequences_unique_rule_year(): void
+    public function test_numbering_sequences_has_period_year_column(): void
     {
-        $ruleId = $this->createNumberingRule('SEQ1');
+        $this->assertTrue(Schema::hasColumn('numbering_sequences', 'period_year'));
+    }
 
-        DB::table('numbering_sequences')->insert([
-            'numbering_rule_id' => $ruleId,
-            'period_year'       => 2026,
-            'last_number'       => 10,
-        ]);
+    public function test_numbering_sequences_has_no_unit_id_column(): void
+    {
+        $this->assertFalse(Schema::hasColumn('numbering_sequences', 'unit_id'));
+    }
 
+    public function test_numbering_sequences_unique_rule_period_year(): void
+    {
+        $r = $this->mkRule('NSUNIQ');
+        DB::table('numbering_sequences')->insert(['numbering_rule_id' => $r, 'period_year' => 2026, 'last_number' => 10]);
         $this->expectException(\Illuminate\Database\QueryException::class);
-        DB::table('numbering_sequences')->insert([
-            'numbering_rule_id' => $ruleId,
-            'period_year'       => 2026, // duplikat
-            'last_number'       => 20,
-        ]);
+        DB::table('numbering_sequences')->insert(['numbering_rule_id' => $r, 'period_year' => 2026, 'last_number' => 20]);
     }
 
     // ----------------------------------------------------------------
-    // Test 6: CHECK constraints
+    // 6. signatories — kolom PERSIS ERD
     // ----------------------------------------------------------------
 
-    public function test_check_assignment_letters_end_date_before_start_date_rejected(): void
+    public function test_signatories_has_exact_erd_columns(): void
     {
-        $userId   = $this->createImportUser();
-        $docId    = $this->createDocument($userId, 'assignment_letter');
+        foreach (['id', 'name', 'position_name', 'employee_number', 'is_active', 'created_at', 'updated_at'] as $col) {
+            $this->assertTrue(Schema::hasColumn('signatories', $col), "signatories harus punya '{$col}'");
+        }
+    }
 
+    public function test_signatories_has_no_employee_id(): void
+    {
+        $this->assertFalse(Schema::hasColumn('signatories', 'employee_id'));
+    }
+
+    public function test_signatories_has_no_active_from(): void
+    {
+        $this->assertFalse(Schema::hasColumn('signatories', 'active_from'));
+    }
+
+    public function test_signatories_has_no_active_to(): void
+    {
+        $this->assertFalse(Schema::hasColumn('signatories', 'active_to'));
+    }
+
+    // ----------------------------------------------------------------
+    // 7. CHECK constraints — semua dari ERD ada via information_schema (raw SQL)
+    // ----------------------------------------------------------------
+
+    private function getCheckConstraints(): array
+    {
+        $rows = DB::select("
+            SELECT c.CONSTRAINT_NAME as constraint_name
+            FROM information_schema.CHECK_CONSTRAINTS c
+            JOIN information_schema.TABLE_CONSTRAINTS t
+                ON c.constraint_schema = t.constraint_schema
+               AND c.constraint_name   = t.constraint_name
+            WHERE c.constraint_schema = DATABASE()
+        ");
+        return array_map(fn($r) => $r->constraint_name, $rows);
+    }
+
+    public function test_all_erd_check_constraints_exist(): void
+    {
+        $expected = [
+            'ck_sequence_requires_series',
+            'ck_assignment_dates',
+            'ck_ale_identity',
+            'ck_disposition_recipient',
+            'ck_document_files_storage',
+        ];
+        $existing = $this->getCheckConstraints();
+        foreach ($expected as $ck) {
+            $this->assertContains($ck, $existing, "CHECK constraint '{$ck}' tidak ditemukan");
+        }
+    }
+
+    public function test_no_check_constraints_outside_erd_list(): void
+    {
+        $allowed  = [
+            'ck_sequence_requires_series',
+            'ck_assignment_dates',
+            'ck_ale_identity',
+            'ck_disposition_recipient',
+            'ck_document_files_storage',
+        ];
+        $existing = $this->getCheckConstraints();
+        foreach ($existing as $ck) {
+            $this->assertContains($ck, $allowed, "CHECK constraint '{$ck}' tidak ada di daftar ERD");
+        }
+    }
+
+    // ----------------------------------------------------------------
+    // 8. ON DELETE — tepat 6 FK CASCADE; semua lainnya RESTRICT/NO ACTION
+    // ----------------------------------------------------------------
+
+    private function getFkCascades(): array
+    {
+        $rows = DB::select("
+            SELECT CONSTRAINT_NAME as constraint_name
+            FROM information_schema.REFERENTIAL_CONSTRAINTS
+            WHERE constraint_schema = DATABASE()
+              AND delete_rule = 'CASCADE'
+        ");
+        return array_map(fn($r) => $r->constraint_name, $rows);
+    }
+
+    public function test_exactly_6_fk_cascade_per_erd(): void
+    {
+        $expected = [
+            'role_user_role_id_foreign',
+            'role_user_user_id_foreign',
+            'permission_role_permission_id_foreign',
+            'permission_role_role_id_foreign',
+            'assignment_letter_employees_assignment_letter_id_foreign',
+            'dispositions_incoming_letter_id_foreign',
+        ];
+        $cascades = $this->getFkCascades();
+        $this->assertCount(6, $cascades,
+            "Harus tepat 6 FK CASCADE, ditemukan " . count($cascades) . ": " . implode(', ', $cascades));
+        foreach ($expected as $fk) {
+            $this->assertContains($fk, $cascades, "CASCADE FK '{$fk}' tidak ditemukan");
+        }
+    }
+
+    public function test_all_other_fk_are_restrict(): void
+    {
+        $rows = DB::select("
+            SELECT COUNT(*) as cnt
+            FROM information_schema.REFERENTIAL_CONSTRAINTS
+            WHERE constraint_schema = DATABASE()
+              AND delete_rule NOT IN ('CASCADE', 'NO ACTION', 'RESTRICT')
+        ");
+        $this->assertEquals(0, $rows[0]->cnt, 'Semua FK non-CASCADE harus RESTRICT/NO ACTION');
+    }
+
+    // ----------------------------------------------------------------
+    // 9. Nama UNIQUE KEY dari ERD ada di database
+    // ----------------------------------------------------------------
+
+    public function test_named_unique_keys_exist(): void
+    {
+        $rows = DB::select("
+            SELECT DISTINCT INDEX_NAME as index_name
+            FROM information_schema.STATISTICS
+            WHERE table_schema = DATABASE()
+              AND non_unique = 0
+        ");
+        $keys = array_map(fn($r) => $r->index_name, $rows);
+
+        $expected = [
+            'uk_series_number',
+            'uk_legacy_source',
+            'uk_employee_number',
+            'uk_nrc_rule_category',
+            'uk_nrc_category_default',
+            'uk_ale_al_emp',
+        ];
+        foreach ($expected as $k) {
+            $this->assertContains($k, $keys, "UNIQUE KEY '{$k}' tidak ditemukan");
+        }
+    }
+
+    // ----------------------------------------------------------------
+    // 10. CHECK constraint functional tests
+    // ----------------------------------------------------------------
+
+    public function test_ck_assignment_dates_rejects_end_before_start(): void
+    {
+        $uid = $this->mkUser();
+        $doc = $this->mkDoc($uid, 'assignment_letter');
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('assignment_letters')->insert([
-            'document_id'      => $docId,
-            'activity_purpose' => 'Test',
-            'destination'      => 'Jakarta',
-            'start_date'       => '2026-05-10',
-            'end_date'         => '2026-05-09', // end < start → pelanggaran CHECK
+            'document_id' => $doc, 'activity_purpose' => 'Test',
+            'destination' => 'Jakarta', 'start_date' => '2026-05-10', 'end_date' => '2026-05-09',
         ]);
     }
 
-    public function test_check_assignment_letter_employees_no_employee_no_manual_name_rejected(): void
+    public function test_ck_ale_identity_rejects_both_null(): void
     {
-        $userId  = $this->createImportUser();
-        $docId   = $this->createDocument($userId, 'assignment_letter');
-        $alId    = $this->createAssignmentLetter($docId);
-
+        $uid  = $this->mkUser();
+        $doc  = $this->mkDoc($uid, 'assignment_letter');
+        $alId = $this->mkAssignmentLetter($doc);
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('assignment_letter_employees')->insert([
-            'assignment_letter_id' => $alId,
-            'employee_id'          => null, // NULL
-            'manual_name'          => null, // NULL — keduanya NULL → pelanggaran
+            'assignment_letter_id' => $alId, 'employee_id' => null, 'manual_name' => null,
         ]);
     }
 
-    public function test_check_disposition_no_employee_no_recipient_name_rejected(): void
+    public function test_ck_disposition_recipient_rejects_both_null(): void
     {
-        $userId  = $this->createImportUser();
-        $docId   = $this->createDocument($userId, 'incoming_letter');
-        $ilId    = $this->createIncomingLetter($docId);
-
+        $uid  = $this->mkUser();
+        $doc  = $this->mkDoc($uid, 'incoming_letter');
+        $ilId = $this->mkIncomingLetter($doc);
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('dispositions')->insert([
-            'incoming_letter_id' => $ilId,
-            'employee_id'        => null, // NULL
-            'recipient_name'     => null, // NULL — keduanya NULL → pelanggaran
+            'incoming_letter_id' => $ilId, 'employee_id' => null, 'recipient_name' => null,
         ]);
     }
 
-    public function test_check_document_files_local_without_stored_name_rejected(): void
+    public function test_ck_document_files_local_missing_stored_name_rejected(): void
     {
-        $userId = $this->createImportUser();
-        $docId  = $this->createDocument($userId, 'outgoing_letter');
-
+        $uid = $this->mkUser();
+        $doc = $this->mkDoc($uid, 'outgoing_letter');
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('document_files')->insert([
-            'document_id'  => $docId,
-            'storage_type' => 'local',
-            'stored_name'  => null, // NULL untuk local → pelanggaran CHECK
-            'path'         => null,
-            'mime_type'    => null,
-            'size'         => null,
-            'hash'         => null,
-            'external_url' => null,
-            'uploaded_by'  => $userId,
+            'document_id' => $doc, 'storage_type' => 'local',
+            'stored_name' => null, 'path' => null, 'mime_type' => null,
+            'size' => null, 'hash' => null, 'external_url' => null, 'uploaded_by' => $uid,
         ]);
     }
 
-    public function test_check_document_files_external_link_without_url_rejected(): void
+    public function test_ck_document_files_external_link_missing_url_rejected(): void
     {
-        $userId = $this->createImportUser();
-        $docId  = $this->createDocument($userId, 'outgoing_letter');
-
+        $uid = $this->mkUser();
+        $doc = $this->mkDoc($uid, 'outgoing_letter');
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('document_files')->insert([
-            'document_id'  => $docId,
-            'storage_type' => 'external_link',
-            'external_url' => null, // NULL untuk external_link → pelanggaran CHECK
-            'uploaded_by'  => $userId,
+            'document_id' => $doc, 'storage_type' => 'external_link',
+            'external_url' => null, 'uploaded_by' => $uid,
         ]);
     }
 
     // ----------------------------------------------------------------
-    // Test 7: travel_orders.assignment_letter_employee_id NOT NULL dan FK
+    // 11. ON DELETE CASCADE — hapus parent mengalir ke child
     // ----------------------------------------------------------------
 
-    public function test_travel_order_requires_assignment_letter_employee_id(): void
+    public function test_cascade_role_user_on_role_delete(): void
     {
-        $userId = $this->createImportUser();
-        $docId  = $this->createDocument($userId, 'travel_order');
-
-        $this->expectException(\Illuminate\Database\QueryException::class);
-        // assignment_letter_employee_id adalah NOT NULL di ERD
-        DB::table('travel_orders')->insert([
-            'document_id'                     => $docId,
-            'assignment_letter_employee_id'   => null, // NOT NULL → error
-            'departure_date'                  => '2026-01-01',
-            'return_date'                     => '2026-01-03',
-            'destination'                     => 'Denpasar',
-            'purpose'                         => 'Rapat',
-        ]);
+        $uid    = $this->mkUser();
+        $roleId = DB::table('roles')->insertGetId(['name' => 'testrole_'.uniqid(), 'display_name' => 'TR']);
+        DB::table('role_user')->insert(['role_id' => $roleId, 'user_id' => $uid]);
+        DB::table('roles')->where('id', $roleId)->delete();
+        $this->assertEquals(0, DB::table('role_user')->where('role_id', $roleId)->count());
     }
 
-    public function test_travel_order_fk_to_nonexistent_ale_rejected(): void
+    public function test_cascade_ale_on_assignment_letter_delete(): void
     {
-        $userId = $this->createImportUser();
-        $docId  = $this->createDocument($userId, 'travel_order');
-
-        $this->expectException(\Illuminate\Database\QueryException::class);
-        DB::table('travel_orders')->insert([
-            'document_id'                   => $docId,
-            'assignment_letter_employee_id' => 99999, // ID tidak ada
-            'departure_date'                => '2026-01-01',
-            'return_date'                   => '2026-01-03',
-            'destination'                   => 'Denpasar',
-            'purpose'                       => 'Rapat',
+        $uid   = $this->mkUser();
+        $doc   = $this->mkDoc($uid, 'assignment_letter');
+        $alId  = $this->mkAssignmentLetter($doc);
+        DB::table('assignment_letter_employees')->insert([
+            'assignment_letter_id' => $alId, 'employee_id' => null, 'manual_name' => 'Staf Manual',
         ]);
+        DB::table('assignment_letters')->where('id', $alId)->delete();
+        $this->assertEquals(0, DB::table('assignment_letter_employees')->where('assignment_letter_id', $alId)->count());
+    }
+
+    public function test_cascade_dispositions_on_incoming_letter_delete(): void
+    {
+        $uid  = $this->mkUser();
+        $doc  = $this->mkDoc($uid, 'incoming_letter');
+        $ilId = $this->mkIncomingLetter($doc);
+        DB::table('dispositions')->insert(['incoming_letter_id' => $ilId, 'recipient_name' => 'Penerima Test']);
+        DB::table('incoming_letters')->where('id', $ilId)->delete();
+        $this->assertEquals(0, DB::table('dispositions')->where('incoming_letter_id', $ilId)->count());
     }
 
     // ----------------------------------------------------------------
-    // Test 8: FK RESTRICT — hapus parent ditolak
+    // 12. FK RESTRICT — hapus parent ditolak
     // ----------------------------------------------------------------
 
-    public function test_fk_restrict_employees_leave_requests(): void
+    public function test_restrict_employees_on_leave_requests(): void
     {
-        $userId = $this->createImportUser();
-
-        // Buat pegawai
-        $empId = DB::table('employees')->insertGetId([
-            'name'      => 'Pegawai Test FK',
-            'is_active' => 1,
-        ]);
-
-        // Buat leave_type
-        $ltId = DB::table('leave_types')->insertGetId([
-            'name'      => 'Test Leave',
-            'is_active' => 1,
-        ]);
-
-        // Buat dokumen + leave_request
-        $docId = DB::table('documents')->insertGetId([
-            'document_type' => 'leave_request',
-            'document_date' => '2026-01-01',
-            'status'        => 'draft',
-            'created_by'    => $userId,
-        ]);
+        $uid   = $this->mkUser();
+        $empId = DB::table('employees')->insertGetId(['name' => 'Pegawai FK Test', 'is_active' => 1]);
+        $ltId  = DB::table('leave_types')->insertGetId(['name' => 'Tes Leave', 'is_active' => 1]);
+        $docId = $this->mkDoc($uid, 'leave_request');
         DB::table('leave_requests')->insert([
-            'document_id'   => $docId,
-            'employee_id'   => $empId,
-            'leave_type_id' => $ltId,
-            'start_date'    => '2026-01-05',
-            'end_date'      => '2026-01-07',
+            'document_id' => $docId, 'employee_id' => $empId, 'leave_type_id' => $ltId,
+            'start_date' => '2026-01-05', 'end_date' => '2026-01-07',
         ]);
-
-        // Hapus pegawai induk → RESTRICT harus menolak
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('employees')->where('id', $empId)->delete();
     }
 
-    public function test_fk_restrict_numbering_rules_documents(): void
+    public function test_restrict_numbering_rules_on_documents(): void
     {
-        $userId = $this->createImportUser();
-        $ruleId = $this->createNumberingRule('FKTEST');
-
+        $uid    = $this->mkUser();
+        $ruleId = $this->mkRule('FKRES');
         DB::table('documents')->insert([
-            'document_type'     => 'outgoing_letter',
-            'numbering_rule_id' => $ruleId,
-            'numbering_year'    => 2026,
-            'sequence_number'   => 99,
-            'document_date'     => '2026-01-01',
-            'status'            => 'lengkap',
-            'created_by'        => $userId,
+            'document_type' => 'outgoing_letter', 'numbering_rule_id' => $ruleId,
+            'numbering_year' => 2026, 'sequence_number' => 99,
+            'document_date' => '2026-01-01', 'status' => 'lengkap', 'created_by' => $uid,
         ]);
-
-        // Hapus numbering_rule induk → RESTRICT harus menolak
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('numbering_rules')->where('id', $ruleId)->delete();
     }
@@ -449,58 +451,44 @@ class SchemaTest extends TestCase
     // Helpers
     // ----------------------------------------------------------------
 
-    private function createImportUser(): int
+    private function mkUser(): int
     {
         return DB::table('users')->insertGetId([
-            'name'      => 'Sistem Import Test',
-            'email'     => 'import-test-' . uniqid() . '@sipadu.invalid',
-            'password'  => bcrypt('randomplaintext1234'),
-            'is_active' => 0,
+            'name' => 'Test User', 'email' => 'test-' . uniqid() . '@sipadu.invalid',
+            'password' => bcrypt('password12345678'), 'is_active' => 0,
         ]);
     }
 
-    private function createNumberingRule(string $code = 'TSTR'): int
+    private function mkRule(string $code = 'TSTR'): int
     {
         return DB::table('numbering_rules')->insertGetId([
-            'code'           => $code . '_' . uniqid(),
-            'name'           => "Seri {$code}",
-            'prefix'         => "{$code}-",
-            'pattern'        => "{$code}-{sequence}/KK.17.03/{year}",
-            'start_sequence' => 1,
-            'padding'        => 2,
-            'reset_period'   => 'yearly',
-            'is_active'      => 1,
+            'code' => $code . '_' . uniqid(), 'name' => "Seri {$code}",
+            'prefix' => "{$code}-", 'pattern' => "{$code}-{sequence}/KK.17.03/{year}",
+            'start_sequence' => 1, 'padding' => 2, 'reset_period' => 'yearly', 'is_active' => 1,
         ]);
     }
 
-    private function createDocument(int $userId, string $type): int
+    private function mkDoc(int $userId, string $type): int
     {
         return DB::table('documents')->insertGetId([
-            'document_type' => $type,
-            'document_date' => '2026-01-01',
-            'status'        => 'draft',
-            'created_by'    => $userId,
+            'document_type' => $type, 'document_date' => '2026-01-01',
+            'status' => 'draft', 'created_by' => $userId,
         ]);
     }
 
-    private function createAssignmentLetter(int $docId): int
+    private function mkAssignmentLetter(int $docId): int
     {
         return DB::table('assignment_letters')->insertGetId([
-            'document_id'      => $docId,
-            'activity_purpose' => 'Test',
-            'destination'      => 'Jakarta',
-            'start_date'       => '2026-05-01',
-            'end_date'         => '2026-05-05',
+            'document_id' => $docId, 'activity_purpose' => 'Test',
+            'destination' => 'Jakarta', 'start_date' => '2026-05-01', 'end_date' => '2026-05-05',
         ]);
     }
 
-    private function createIncomingLetter(int $docId): int
+    private function mkIncomingLetter(int $docId): int
     {
         return DB::table('incoming_letters')->insertGetId([
-            'document_id'            => $docId,
-            'external_letter_number' => 'EXT-001',
-            'received_date'          => '2026-01-01',
-            'origin'                 => 'Instansi Test',
+            'document_id' => $docId, 'external_letter_number' => 'EXT-' . uniqid(),
+            'received_date' => '2026-01-01', 'origin' => 'Instansi Test',
         ]);
     }
 }

@@ -7,8 +7,11 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Test DB-1: sipadu:create-admin command.
- * Test 11: berhasil membuat admin, menolak duplikat email, menolak kata sandi pendek.
+ * Test DB-1b: sipadu:create-admin
+ * - Sukses membuat admin dengan role administrator
+ * - Menolak email duplikat
+ * - Menolak password < 12 karakter
+ * - Menolak password tidak cocok
  */
 class CreateAdminCommandTest extends TestCase
 {
@@ -32,8 +35,8 @@ class CreateAdminCommandTest extends TestCase
         $this->assertNotNull($user);
         $this->assertEquals(1, $user->is_active);
 
-        $roleId     = DB::table('roles')->where('name', 'administrator')->value('id');
-        $hasRole    = DB::table('role_user')
+        $roleId  = DB::table('roles')->where('name', 'administrator')->value('id');
+        $hasRole = DB::table('role_user')
             ->where('user_id', $user->id)
             ->where('role_id', $roleId)
             ->exists();
@@ -42,19 +45,17 @@ class CreateAdminCommandTest extends TestCase
 
     public function test_create_admin_rejects_duplicate_email(): void
     {
-        // Buat admin pertama
         $this->artisan('sipadu:create-admin admin@example.com "Admin Pertama"')
             ->expectsQuestion('Kata sandi (minimal 12 karakter)', 'SuperSecret1234!')
             ->expectsQuestion('Konfirmasi kata sandi', 'SuperSecret1234!')
             ->assertExitCode(0);
 
-        // Coba buat lagi dengan email sama
         $this->artisan('sipadu:create-admin admin@example.com "Admin Kedua"')
             ->expectsOutputToContain('sudah digunakan')
             ->assertExitCode(1);
     }
 
-    public function test_create_admin_rejects_short_password(): void
+    public function test_create_admin_rejects_password_shorter_than_12(): void
     {
         $this->artisan('sipadu:create-admin admin2@example.com "Admin Dua"')
             ->expectsQuestion('Kata sandi (minimal 12 karakter)', 'short')
@@ -69,5 +70,44 @@ class CreateAdminCommandTest extends TestCase
             ->expectsQuestion('Konfirmasi kata sandi', 'DifferentPassword1234!')
             ->expectsOutputToContain('tidak cocok')
             ->assertExitCode(1);
+    }
+
+    public function test_create_admin_role_is_administrator_not_other(): void
+    {
+        $this->artisan('sipadu:create-admin admin4@example.com "Admin Empat"')
+            ->expectsQuestion('Kata sandi (minimal 12 karakter)', 'AdminPassword1234!')
+            ->expectsQuestion('Konfirmasi kata sandi', 'AdminPassword1234!')
+            ->assertExitCode(0);
+
+        $user = DB::table('users')->where('email', 'admin4@example.com')->first();
+        $this->assertNotNull($user);
+
+        // Hanya role administrator
+        $roles = DB::table('role_user')
+            ->join('roles', 'roles.id', '=', 'role_user.role_id')
+            ->where('user_id', $user->id)
+            ->pluck('roles.name')
+            ->toArray();
+
+        $this->assertCount(1, $roles);
+        $this->assertEquals('administrator', $roles[0]);
+    }
+
+    public function test_create_admin_password_is_hashed_in_db(): void
+    {
+        $plainPassword = 'SuperSecret1234!';
+
+        $this->artisan('sipadu:create-admin admin5@example.com "Admin Lima"')
+            ->expectsQuestion('Kata sandi (minimal 12 karakter)', $plainPassword)
+            ->expectsQuestion('Konfirmasi kata sandi', $plainPassword)
+            ->assertExitCode(0);
+
+        $user = DB::table('users')->where('email', 'admin5@example.com')->first();
+        $this->assertNotNull($user);
+
+        // Kata sandi tidak disimpan sebagai plaintext
+        $this->assertNotEquals($plainPassword, $user->password);
+        // Tapi hash cocok dengan plaintext
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check($plainPassword, $user->password));
     }
 }
