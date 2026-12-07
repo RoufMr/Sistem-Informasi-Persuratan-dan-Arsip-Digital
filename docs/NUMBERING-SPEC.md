@@ -1,11 +1,11 @@
 ﻿# NUMBERING SPEC
 # Sistem Penomoran Surat — SIPADU Kemenhaj Kabupaten Tabanan
 
-**Versi:** 1.0
-**Tanggal:** 6 Desember 2026
+**Versi:** 1.1
+**Tanggal:** 7 Desember 2026
 **Status:** Aktif (sumber tunggal penomoran)
 **Menggantikan:** ARCHITECTURE.md §7 (Numbering Architecture) dan ERD.md bagian "Uniqueness Constraints" serta tabel `numbering_rules`
-**Dasar:** DECISION-REGISTER.md, jawaban owner 6 Des 2026, analisis workbook Excel
+**Dasar:** DECISION-REGISTER.md, IMPORT-MAPPING.md, jawaban owner 6 Des 2026, analisis workbook Excel
 
 ---
 
@@ -38,7 +38,7 @@ Konsekuensinya: **uniqueness dan sequence ditentukan oleh "seri nomor", bukan ol
 1. Uniqueness dijaga pada `(seri, tahun, sequence_number)`, **bukan** pada string nomor. String rentan ejaan (`Kk.`/`KK.`/spasi).
 2. Penegakan uniqueness ada **di database** (UNIQUE index), bukan hanya aplikasi (BR-010).
 3. Nomor yang pernah terbit tidak dipakai ulang secara otomatis.
-4. Dokumen tanpa seri (SK/SE bernomor bebas, Cuti, Surat Masuk) tidak punya uniqueness (DEC-Q09 revisi, lihat DECISION-REGISTER.md v3.1).
+4. Dokumen tanpa seri (SK/SE bernomor bebas, Cuti, Surat Masuk) tidak punya uniqueness (DEC-Q09 revisi, lihat DECISION-REGISTER.md).
 
 ---
 
@@ -92,7 +92,7 @@ Placeholder pattern: `{sequence}`, `{year}`. Kode kantor (`KK.17.03`) ditulis la
 
 | Kolom | Perubahan |
 |---|---|
-| `sequence_number` INT UNSIGNED NULL | **Baru** (lihat ERD.md v1.2) |
+| `sequence_number` INT UNSIGNED NULL | **Baru** (lihat ERD.md) |
 | `numbering_rule_id` | Tetap; sekarang berarti "seri" untuk mode auto **dan** manual |
 | `numbering_year` | Tetap; default `YEAR(document_date)`, tidak di-parse dari string |
 
@@ -211,22 +211,16 @@ Hanya `yearly` yang didukung di MVP (DEC-Q12-data). Alasan: kunci uniqueness `(s
 
 ## 11. Aturan import data lama
 
-Import melalui staging (BR-011). Khusus nomor:
+Sumber tunggal seluruh aturan impor data lama adalah **IMPORT-MAPPING.md** — khususnya §6 (parsing nomor surat beserta penanganan anomali) dan §10 (mekanisme eksekusi: dry-run, apply, berkas resolusi, idempotensi, penetapan counter). Staging tidak dipakai pada migrasi awal (impor berjalan lewat perintah CLI; UI impor adalah P1).
+
+Dua prinsip yang dipertahankan di dokumen ini:
 
 1. `letter_number` disimpan **apa adanya** (string asli, termasuk ejaan berbeda). `numbering_mode = 'manual'`.
-2. Seri ditentukan dari prefix (`S-`, `ST-`, `BA-`). `sequence_number` diurai dengan aturan §7 langkah 2. `numbering_year` = `YEAR(document_date)`.
-3. Ditandai `needs_review` (DEC-N08) dan tidak diimpor otomatis bila:
-   - angka urut diikuti karakter selain `/` atau spasi (contoh: `S-0517.3/KW.17/2026`, `S-55Kk. 17.3/2026`);
-   - nomor placeholder (`S-  /Kk.17.3/KW.17/2026`) → diimpor sebagai draft tanpa nomor;
-   - prefix tak dikenal (`SK`, `01 Tahun 2026`) → tanpa seri, tanpa uniqueness;
-   - duplikat dalam batch (contoh: ST-11 dua kali di 2026) → operator memilih: ubah salah satu menjadi `salah_nomor` dengan `sequence_number` kosong plus catatan, atau koreksi nomornya;
-   - nomor dari seri luar kantor (contoh `ST-114/Kw. 17/2026`, kemungkinan terbitan Kanwil) → tentukan apakah dicatat tanpa seri.
-4. Setelah import, counter diset ke `MAX(sequence_number)` per (seri, tahun).
-5. Kode kantor tidak diverifikasi terhadap pattern saat import; hanya sequence dan prefix yang diperiksa.
+2. Setelah import, counter diset ke `MAX(sequence_number)` per (seri, tahun) — hanya dari dokumen yang `sequence_number`-nya benar-benar terurai; nomor tanpa seri dan baris ber-`sequence_number` NULL tidak ikut menentukan counter (IMPORT-MAPPING.md §10).
 
 ## 12. Asumsi yang perlu dikonfirmasi
 
-Status semua asumsi di bawah ini: **ASUMSI / PENDING** (belum diverifikasi ke Kemenhaj). Detail ada di DECISION-REGISTER.md v3.1 bagian PENDING.
+Status semua asumsi di bawah ini: **ASUMSI / PENDING** (belum diverifikasi ke Kemenhaj). Detail ada di DECISION-REGISTER.md bagian PENDING.
 
 | ID | Asumsi | Dampak bila salah |
 |---|---|---|
@@ -252,7 +246,7 @@ Status semua asumsi di bawah ini: **ASUMSI / PENDING** (belum diverifikasi ke Ke
 12. SK/SE tanpa seri, Cuti tanpa nomor, dan Surat Masuk **tidak** terkena uniqueness.
 13. Nomor wajib sebelum `final` hanya untuk Surat Keluar/Tugas/SPD; Cuti dan SK/SE bisa final tanpa nomor.
 14. Koreksi nomor (`salah_nomor`) menulis audit `number_change` dengan old/new dan notes.
-15. Import: parsing `S-0517.3/...` → `needs_review`; placeholder → draft tanpa nomor; ST-11 ganda → konflik terdeteksi.
+15. Import: lihat test impor wajib di IMPORT-MAPPING.md §12 (dry-run, idempotensi, anomali, berkas resolusi, counter).
 
 ---
 
@@ -263,3 +257,5 @@ Status semua asumsi di bawah ini: **ASUMSI / PENDING** (belum diverifikasi ke Ke
 | 1.0 | 6 Desember 2026 | Dibuat; menggantikan ARCHITECTURE.md §7 dan bagian uniqueness ERD.md v1.0 | Rancangan lama bertentangan dengan data Excel dan keputusan owner 6 Des 2026 |
 | 1.0 (patch) | 6 Desember 2026 | Ganti rujukan `ERD-v1.1-DELTA.md` → `DECISION-REGISTER.md v3.1` dan `ERD.md v1.2` | ERD-v1.1-DELTA.md diarsip setelah merge ke ERD.md v1.2 |
 | 1.0 (patch 2) | 6 Desember 2026 | Perbarui rujukan DECISION-REGISTER.md v3.0 → v3.1 dan ERD.md v1.1 → v1.2 | Kerapian versi |
+| 1.1 | 7 Desember 2026 | §11 diganti rujukan ke IMPORT-MAPPING.md §6 dan §10 (dua prinsip dipertahankan); §13 test #15 jadi rujukan ke IMPORT-MAPPING.md §12; Dasar tambah IMPORT-MAPPING.md | Integrasi IMPORT-MAPPING.md v1.0 |
+| 1.1 (patch) | 7 Desember 2026 | Hapus nomor versi di badan: `DECISION-REGISTER.md v3.1` → `DECISION-REGISTER.md` (§2, §12); `ERD.md v1.2` → `ERD.md` (§3.4) | Perapian rujukan |

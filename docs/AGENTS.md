@@ -1,8 +1,9 @@
 ﻿# AGENTS.md
 
-**Versi:** 1.4
-**Tanggal:** 6 Desember 2026
+**Versi:** 1.5
+**Tanggal:** 7 Desember 2026
 **Status:** Aktif — panduan operasional agent AI
+**Dasar:** DECISION-REGISTER.md, NUMBERING-SPEC.md, PERMISSION-MATRIX.md, ERD.md, ARCHITECTURE.md, IMPORT-MAPPING.md
 
 ## Project Identity
 
@@ -36,9 +37,10 @@ Tujuan utama aplikasi adalah mengelola persuratan dan arsip digital yang mencaku
 | `docs/DECISION-REGISTER.md` | Sumber tunggal keputusan bisnis dan teknis; menimpa PRD bila bertentangan | **Aktif** |
 | `docs/NUMBERING-SPEC.md` | Sumber tunggal semua hal penomoran surat | **Aktif** |
 | `docs/PERMISSION-MATRIX.md` | Sumber tunggal otorisasi (permission, role, aturan pengaman) | **Aktif** |
-| `docs/ERD.md` | Skema database resmi (v1.2) | **Aktif** |
-| `docs/ARCHITECTURE.md` | Desain arsitektur aplikasi (v1.3) | **Aktif** |
-| `docs/PRD_Sistem_Persuratan_Arsip_Digital_Kemenhaj_Tabanan.md` | Konteks bisnis dan requirement (v1.2); bila bertentangan dengan Register, Register yang berlaku | **Aktif** |
+| `docs/ERD.md` | Skema database resmi | **Aktif** |
+| `docs/ARCHITECTURE.md` | Desain arsitektur aplikasi | **Aktif** |
+| `docs/IMPORT-MAPPING.md` | Sumber tunggal migrasi workbook Excel ke database | **Aktif** |
+| `docs/PRD_Sistem_Persuratan_Arsip_Digital_Kemenhaj_Tabanan.md` | Konteks bisnis dan requirement; bila bertentangan dengan Register, Register yang berlaku | **Aktif** |
 | `docs/KEMENHAJ-CONFIRMATION-QUESTIONS.md` | Pertanyaan terbuka ke Kemenhaj | **Aktif** |
 | `docs/archive/REQUIREMENT-ANALYSIS.md` | Analisis awal — arsip, jangan digunakan | **SUPERSEDED** |
 | `docs/archive/REQUIREMENT-DECISIONS.md` | Keputusan awal — arsip, jangan digunakan | **SUPERSEDED** |
@@ -59,7 +61,7 @@ Urutan sumber kebenaran (**diperbarui 6 Des 2026**):
 
 Dokumen berstatus **SUPERSEDED** (`docs/archive/REQUIREMENT-ANALYSIS.md`, `docs/archive/REQUIREMENT-DECISIONS.md`, `docs/archive/REQUIREMENT-DECISIONS-REVIEW.md`) hanya arsip — **jangan dijadikan acuan implementasi**.
 
-Agent WAJIB membaca **DECISION-REGISTER.md, NUMBERING-SPEC.md, ERD.md, dan ARCHITECTURE.md** sebelum mengimplementasikan fitur yang berkaitan dengan requirement bisnis; **PERMISSION-MATRIX.md** wajib dibaca untuk fitur yang menyangkut akses, role, atau permission. PRD dibaca untuk konteks bisnis tambahan.
+Agent WAJIB membaca **DECISION-REGISTER.md, NUMBERING-SPEC.md, ERD.md, dan ARCHITECTURE.md** sebelum mengimplementasikan fitur yang berkaitan dengan requirement bisnis; **PERMISSION-MATRIX.md** wajib dibaca untuk fitur yang menyangkut akses, role, atau permission; **IMPORT-MAPPING.md** wajib dibaca untuk pekerjaan yang menyangkut impor data lama (migrasi workbook Excel). PRD dibaca untuk konteks bisnis tambahan.
 
 Jika terjadi konflik antara dokumen-dokumen di atas, gunakan urutan prioritas di atas.
 
@@ -476,6 +478,9 @@ Jangan melakukan hal-hal berikut:
 10. **Jangan memeriksa nama role** (`if ($user->role === ...)`). Gunakan `$user->can('permission')` (DEC-A20-auth, DEC-P01).
 11. **Jangan membuat permission per modul `letters.*`**. Gunakan `documents.*` (DEC-P01; lihat PERMISSION-MATRIX.md §3).
 12. **Jangan membuat rute UI yang membuat `external_link`**. Hanya layanan import (G7, DEC-Q16).
+13. **Jangan membuat master data otomatis dari isi workbook**; data yang tidak cocok dilaporkan (IMPORT-MAPPING.md U9).
+14. **Jangan memakai warna sel sebagai satu-satunya sumber status**; tautan/nomor yang menentukan (IMPORT-MAPPING.md §4).
+15. **Jangan menghitung nomor tanpa seri (misal ST-114/Kw) ke dalam counter penomoran** (IMPORT-MAPPING.md §6).
 
 ---
 
@@ -488,4 +493,6 @@ Jangan melakukan hal-hal berikut:
 | 1.2 | 6 Desember 2026 | §2 diganti ringkasan rujuk ke §1; §4 perbaiki kalimat format lama; Peta Dokumen update ERD/ARCH ke v1.2; header ke v1.2 | Langkah 6 review + kerapian |
 | 1.3 | 6 Desember 2026 | Peta Dokumen tambah PERMISSION-MATRIX.md; §1 butir 3 mencakup PERMISSION-MATRIX (penomoran dan otorisasi); §10 tambah rujukan; §21 tambah anti-pattern 10–12 | Integrasikan PERMISSION-MATRIX.md v1.0 |
 | 1.4 | 6 Desember 2026 | §15 langkah 1 mencakup PERMISSION-MATRIX.md; §12 daftar Minimal tambah export dan permission_change | Perapian |
+| 1.5 | 7 Desember 2026 | Peta Dokumen tambah IMPORT-MAPPING.md (dan versi ERD/ARCHITECTURE diperbarui); §1 butir 3 kalimat WAJIB-baca diperluas dengan IMPORT-MAPPING.md untuk impor data lama; §21 tambah anti-pattern 13–15; tambah baris Dasar | Integrasi IMPORT-MAPPING.md v1.0 |
+| 1.5 (patch) | 7 Desember 2026 | Hapus `(v1.x)` dari kolom Deskripsi Peta Dokumen (ERD, ARCHITECTURE, PRD) | Perapian rujukan |
 

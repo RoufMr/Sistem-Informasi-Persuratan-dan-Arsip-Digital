@@ -1,10 +1,10 @@
 # PERMISSION MATRIX
 # Otorisasi — SIPADU Kemenhaj Kabupaten Tabanan
 
-**Versi:** 1.0
-**Tanggal:** 6 Desember 2026
+**Versi:** 1.1
+**Tanggal:** 7 Desember 2026
 **Status:** Aktif — disetujui owner 6 Desember 2026 (P-02, P-03, P-04, P-05 dikonfirmasi eksplisit; asumsi lain diterima tanpa keberatan)
-**Dasar:** DECISION-REGISTER.md, ARCHITECTURE.md (§5, §6.2), ERD.md, PRD (§5, FR-002)
+**Dasar:** DECISION-REGISTER.md, ARCHITECTURE.md (§5, §6.2), ERD.md, PRD (§5, FR-002), IMPORT-MAPPING.md
 **Menggantikan:** ARCHITECTURE.md §5.3 (daftar permission) dan PRD FR-002 (contoh permission)
 
 ---
@@ -55,7 +55,7 @@ Kolom **Modul** mengisi `permissions.module` (ERD §3).
 | 12 | `employees.manage` | master | CRUD pegawai (memuat NIP/NIK) | MVP |
 | 13 | `masterdata.manage` | master | CRUD unit, jabatan, jenis surat, sifat surat, jenis cuti, penandatangan | MVP |
 | 14 | `numbering.manage` | numbering | CRUD seri penomoran, kategori seri, aktif/nonaktif | MVP |
-| 15 | `import.manage` | import | Menjalankan import, meninjau staging, menyelesaikan konflik nomor | MVP |
+| 15 | `import.manage` | import | Menjalankan import, meninjau staging, menyelesaikan konflik nomor | P1 (UI impor; migrasi awal via CLI) |
 | 16 | `users.manage` | admin | Membuat/ubah/nonaktifkan akun, reset password | MVP |
 | 17 | `roles.manage` | admin | Mengatur role, permission role, dan penugasan role ke user | MVP |
 | 18 | `settings.manage` | admin | Mengubah pengaturan instansi dan batas upload | MVP |
@@ -158,7 +158,7 @@ Catatan:
 | G4 | Pemegang `roles.manage` tidak dapat memberikan permission yang tidak ia miliki sendiri ke role | Anti-eskalasi bila `roles.manage` didelegasikan |
 | G5 | User `is_active = 0` tidak dapat login; sesi aktif dan cache permission dibuang saat user dinonaktifkan atau role-nya berubah | Perubahan hak berlaku segera |
 | G6 | Alasan (`notes`) wajib saat: mengubah dokumen buatan user lain, `correct`, `cancel`, `override_snapshot`, mengubah dokumen final, dan mengunggah pada dokumen final (DEC-AuditEdit) | Jejak who/when/what/why |
-| G7 | `external_link` hanya dibuat oleh layanan import; tidak ada rute UI untuk membuatnya (DEC-Q16) | Mencegah tautan sembarang |
+| G7 | `external_link` hanya dibuat oleh **layanan import (CLI atau UI)**; tidak ada rute UI untuk membuatnya (DEC-Q16) | Mencegah tautan sembarang |
 | G8 | `numbering_rules.code` dan `prefix` tidak dapat diubah setelah ada dokumen yang memakai seri itu; `pattern` boleh diubah dan hanya berlaku untuk nomor baru | Menjaga parsing nomor manual dan integritas data |
 | G9 | Audit log tidak punya rute create/update/delete dari UI; hak `UPDATE`/`DELETE` dicabut dari user DB aplikasi (ARCHITECTURE §9.1) | Append-only (DEC-A12) |
 | G10 | Tidak ada restore soft delete di MVP (P-07) | Menghindari nomor hidup kembali tanpa kontrol |
@@ -177,7 +177,7 @@ Memperbarui ARCHITECTURE §5.4.
 | EmployeePolicy | Employee | CRUD → `employees.manage`; viewAny/view → `documents.view` (untuk dropdown; NIP/NIK hanya tampil bagi pemegang `employees.manage`) |
 | MasterDataPolicy | Unit, Position, LetterType, LetterNature, LeaveType, Signatory | CRUD → `masterdata.manage`; view → `documents.view` |
 | NumberingRulePolicy | NumberingRule | CRUD → `numbering.manage`; aturan G8 |
-| ImportPolicy | ImportBatch (staging) | semua → `import.manage` |
+| ImportPolicy | ImportBatch (staging) — P1 (UI impor; migrasi awal via CLI) | semua → `import.manage` |
 | UserPolicy | User | CRUD → `users.manage`; aturan G1–G3 |
 | RolePolicy | Role | CRUD dan assign → `roles.manage`; aturan G2, G4 |
 | SettingPolicy | Setting | update → `settings.manage`; view → `settings.manage` |
@@ -239,7 +239,7 @@ Penamaan: `documents.*` jamak, huruf kecil, dipisah titik (DEC-A20-auth).
 7. `documents.delete` ditolak pada dokumen non-draft.
 8. Aturan G1 s/d G4: tidak bisa menonaktifkan diri sendiri; tidak bisa membuat jumlah pemegang `users.manage` + `roles.manage` menjadi nol; `users.manage` saja tidak bisa menugaskan role; tidak bisa memberi permission yang tidak dimiliki.
 9. G5: setelah user dinonaktifkan atau role berubah, request berikutnya memakai permission terbaru.
-10. G7: tidak ada rute yang membuat `external_link`; layanan import yang membuatnya.
+10. G7: tidak ada rute yang membuat `external_link`; **layanan import (CLI atau UI)** yang membuatnya.
 11. G8: `code`/`prefix` seri yang sudah dipakai tidak dapat diubah.
 12. G9: tidak ada rute ubah atau hapus audit log; AuditLogPolicy hanya `viewAny`/`view`.
 13. Seeder: dijalankan dua kali tidak menduplikasi dan tidak menimpa perubahan role dari UI.
@@ -254,3 +254,4 @@ Penamaan: `documents.*` jamak, huruf kecil, dipisah titik (DEC-A20-auth).
 | 0.1 | 6 Desember 2026 | Dibuat (draft) | Prasyarat fase Authorization; menggantikan daftar permission ARCHITECTURE §5.3 |
 | 1.0 | 6 Desember 2026 | Disetujui owner: P-02, P-03, P-04, P-05 dikonfirmasi; DEC-P01 s/d DEC-P03 berstatus FINAL | Review owner |
 | 1.0 (patch) | 6 Desember 2026 | Baris Dasar tanpa nomor versi | Perapian |
+| 1.1 | 7 Desember 2026 | §3 `import.manage` kolom Tahap jadi "P1 (UI impor; migrasi awal via CLI)"; §7 ImportPolicy ditandai P1; §6 G7 dan §12 test #10 tambah kata "layanan import (CLI atau UI)"; Dasar tambah IMPORT-MAPPING.md | Integrasi IMPORT-MAPPING.md v1.0 |

@@ -1,10 +1,10 @@
 ﻿# ARCHITECTURE DESIGN
 # Sistem Informasi Persuratan dan Arsip Digital Kemenhaj Kabupaten Tabanan (SIPADU)
 
-**Versi:** 1.3
-**Tanggal:** 6 Desember 2026
-**Status:** Draft v1.3
-**Dasar:** DECISION-REGISTER.md, NUMBERING-SPEC.md, ERD.md, PRD, PERMISSION-MATRIX.md
+**Versi:** 1.4
+**Tanggal:** 7 Desember 2026
+**Status:** Draft v1.4
+**Dasar:** DECISION-REGISTER.md, NUMBERING-SPEC.md, ERD.md, PRD, PERMISSION-MATRIX.md, IMPORT-MAPPING.md
 
 ---
 
@@ -114,7 +114,7 @@ scope MVP.
 | Audit Log | Admin\AuditLogController | Viewer read-only |
 | Pengaturan | Admin\SettingController | Konfigurasi instansi |
 | File | FileController | Download/preview (authorization gate); redirect external_link |
-| Import | Admin\ImportController | Import data lama (staging, tinjau konflik, eksekusi); permission import.manage |
+| Import | Admin\ImportController | **P1 — UI impor.** Migrasi awal workbook 2026 dilakukan lewat perintah artisan `import:legacy-workbook` (dry-run lalu apply, idempoten) sesuai IMPORT-MAPPING.md; permission `import.manage` |
 
 ### 3.2 Service Classes
 
@@ -184,7 +184,7 @@ Daftar permission final (21 permission). **Sumber tunggal otorisasi: `docs/PERMI
 | 12 | `employees.manage` | master | CRUD pegawai (memuat NIP/NIK) | MVP |
 | 13 | `masterdata.manage` | master | CRUD unit, jabatan, jenis surat, sifat surat, jenis cuti, penandatangan | MVP |
 | 14 | `numbering.manage` | numbering | CRUD seri penomoran, kategori seri, aktif/nonaktif | MVP |
-| 15 | `import.manage` | import | Menjalankan import, meninjau staging, menyelesaikan konflik nomor | MVP |
+| 15 | `import.manage` | import | Menjalankan import, meninjau staging, menyelesaikan konflik nomor | P1 (UI impor; migrasi awal via CLI) |
 | 16 | `users.manage` | admin | Membuat/ubah/nonaktifkan akun, reset password | MVP |
 | 17 | `roles.manage` | admin | Mengatur role, permission role, dan penugasan role ke user | MVP |
 | 18 | `settings.manage` | admin | Mengubah pengaturan instansi dan batas upload | MVP |
@@ -205,7 +205,7 @@ Daftar Policy dari PERMISSION-MATRIX.md §7 (ringkas: Policy → model → permi
 | EmployeePolicy | Employee | `employees.manage` (viewAny/view → `documents.view`; NIP/NIK hanya bagi pemegang `employees.manage`) |
 | MasterDataPolicy | Unit, Position, LetterType, LetterNature, LeaveType, Signatory | `masterdata.manage`; view → `documents.view` |
 | NumberingRulePolicy | NumberingRule | `numbering.manage`; aturan G8 (code/prefix tidak berubah bila seri sudah dipakai) |
-| ImportPolicy | ImportBatch (staging) | `import.manage` |
+| ImportPolicy | ImportBatch (staging) — P1 (UI impor; migrasi awal via CLI) | `import.manage` |
 | UserPolicy | User | `users.manage`; aturan G1–G3 |
 | RolePolicy | Role | `roles.manage`; aturan G2, G4 |
 | SettingPolicy | Setting | `settings.manage` |
@@ -470,7 +470,7 @@ Operasi berikut WAJIB `DB::transaction()`:
 | Upload file + insert document_files + set superseded | Konsistensi DB; file ditulis sebelum transaksi DB |
 | Ubah status dokumen + catat audit | Status change + audit log harus atomik |
 | Buat Assignment Letter + pivot rows | Semua baris pivot atau rollback semua |
-| Import Excel per batch | Rollback batch jika ada validasi gagal |
+| Import data lama (per sheet; IMPORT-MAPPING.md §10) | Satu transaksi per sheet; sheet gagal rollback seluruhnya; idempoten via `legacy_source` |
 
 ---
 
@@ -706,3 +706,4 @@ Schema sudah siap. Tidak buat seeder `numbering_rules` untuk Cuti sebelum dikonf
 | 1.1 | 6 Desember 2026 | §7 Numbering diganti ringkasan + rujukan ke NUMBERING-SPEC.md; §3.2 NumberingService diperbarui (pilih seri, counter per seri+tahun, retry deadlock/1062); §5.3 permission diseragamkan ke documents.* (jamak), tambah documents.correct; §6.3 tambah aturan nomor wajib sebelum final hanya 3 kategori (DEC-N09); §6.4 tambah langkah Surat Tugas (periode, pivot manual) dan SPD (wajib dari Surat Tugas); §8.1 path pakai YEAR(document_date); §8.2 upload flow: file ditulis SEBELUM commit DB, hapus file jika transaksi gagal; §8.3 tambah external_link redirect; §9.1 tambah hardening audit_logs; §10.1 hierarki diperbarui (seri ↔ kategori); §11–§12 rujukan NUMBERING-SPEC.md; model baru NumberingRuleCategory, NumberingSequence; hapus pseudo-code lama yang bertentangan | Terapkan ERD-v1.1-DELTA.md; keputusan owner 6 Des 2026 |
 | 1.2 | 6 Desember 2026 | §8.5 tambah kalimat documents.view melihat semua versi (DEC-Q17-pol); §8.2 perbaiki kalimat penutup upload flow (file yatim mungkin terjadi, perlu cleanup job); perbarui header ke v1.2 dan Dasar ke v3.1 | Langkah 4 review + kerapian |
 | 1.3 | 6 Desember 2026 | Integrasikan PERMISSION-MATRIX.md v1.0: §5.3 diganti daftar 21 permission; §5.4 diganti 11 Policy dari §7; §6.2 tambah tabel Permission per transisi; §9.2 tambah aksi export; §3.1 tambah Admin\ImportController | PERMISSION-MATRIX.md v1.0 disetujui |
+| 1.4 | 7 Desember 2026 | §3.1 ImportController ditandai P1 (UI impor) dan migrasi awal via CLI `import:legacy-workbook`; §5.3 `import.manage` Tahap jadi "P1 (UI impor; migrasi awal via CLI)"; §5.4 ImportPolicy ditandai P1; §11 baris Import diselaraskan ke IMPORT-MAPPING.md §10 (satu transaksi per sheet, idempoten via legacy_source); Dasar tambah IMPORT-MAPPING.md | Integrasi IMPORT-MAPPING.md v1.0 |

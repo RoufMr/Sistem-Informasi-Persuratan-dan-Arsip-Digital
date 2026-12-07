@@ -1,10 +1,10 @@
 ﻿# DECISION REGISTER
 # Sistem Informasi Persuratan dan Arsip Digital Kemenhaj Kabupaten Tabanan
 
-**Versi:** 3.2
-**Tanggal:** 6 Desember 2026
+**Versi:** 3.3
+**Tanggal:** 7 Desember 2026
 **Status:** Aktif — sumber tunggal keputusan; menimpa PRD bila bertentangan
-**Sumber:** PRD v1.0, REQUIREMENT-DECISIONS.md v3.1, Konfirmasi Kemenhaj Tabanan, keputusan Owner 6 Des 2026
+**Dasar:** PRD, REQUIREMENT-DECISIONS.md (terarsip), Konfirmasi Kemenhaj Tabanan, keputusan Owner, IMPORT-MAPPING.md
 
 > **Catatan versi:** Versi 3.0 menggabungkan seluruh isi v2.1 dengan patch dari `ERD-v1.1-DELTA.md` bagian C (6 Des 2026). Semua dokumen keputusan sebelumnya (REQUIREMENT-ANALYSIS, REQUIREMENT-DECISIONS, REQUIREMENT-DECISIONS-REVIEW) telah diarsip dan tidak boleh dijadikan acuan implementasi.
 
@@ -93,11 +93,14 @@
 | DEC-P01 | Satu keluarga permission `documents.*` tanpa permission per modul; `letters.*` dihapus | FTD | FINAL | TECHNICAL | PERMISSION-MATRIX.md §2, §3 | Dua keluarga permission tumpang tindih; DEC-N07 tidak membedakan akses per kategori | Hapus letters.incoming/outgoing/dispose; tambah documents.override_snapshot, import.manage, masterdata.manage, roles.manage, settings.manage | NONE | Daftar lengkap 21 permission di PERMISSION-MATRIX.md §3 |
 | DEC-P02 | Pemetaan role awal (Administrator, Operator/TU, Pimpinan, Viewer) sesuai PERMISSION-MATRIX §4; dapat diubah lewat UI. Operator memegang finalize, correct, cancel, override_snapshot, delete (draft) dengan alasan wajib. Pimpinan = Viewer + ekspor. | FBD | FINAL | OWNER | Owner proyek, 6 Des 2026 (percakapan) — belum diverifikasi Kemenhaj; P-02, P-03 dikonfirmasi eksplisit | Nilai awal seeder role × permission | Matriks PERMISSION-MATRIX.md §4; seeder hanya saat instalasi awal | NONE | Bukti: PERMISSION-MATRIX.md §4, §11 (P-02, P-03) |
 | DEC-P03 | Aturan pengaman G1–G10 (lihat PERMISSION-MATRIX §6), termasuk: soft delete hanya untuk status draft; ubah/unggah pada dokumen final butuh documents.finalize | FTD | FINAL | TECHNICAL (P-04 dan P-05 dikonfirmasi OWNER 6 Des 2026) | PERMISSION-MATRIX.md §5, §6, §11 | Pengaman di luar permission (anti-eskalasi, append-only, external_link hanya import, dst.) | Guard di service layer; tanpa roles.is_system (G2 berbasis permission) | NONE | P-04, P-05, P-06 s/d P-09 lihat PERMISSION-MATRIX.md §11 |
+| DEC-I01 | Migrasi awal workbook lewat perintah CLI `import:legacy-workbook` (dry-run lalu apply, berkas resolusi CSV, idempoten lewat `legacy_source`); UI impor ditunda P1 | FTD | FINAL | TECHNICAL (diterima OWNER 7 Des 2026) | Bukti: IMPORT-MAPPING.md §10, §13 (I-01) | Impor data lama berjalan tanpa UI dan tanpa staging | Perintah artisan satu kali pakai; UNIQUE(documents.legacy_source) untuk idempotensi; tanpa tabel staging | NONE | |
+| DEC-I02 | Baris lama berstatus `lengkap`, bukan `final`; aturan warna sel hanya petunjuk tambahan | FBD | FINAL | OWNER | "Owner proyek, 7 Des 2026 (percakapan) — belum diverifikasi Kemenhaj" | Bukti: IMPORT-MAPPING.md §4, §13 (I-02) | Arsip lama tidak langsung terkunci; penguncian belakangan oleh pemegang `documents.finalize` | Warna sel (kuning/hijau/merah) memetakan belum_lengkap/salah_nomor/batal; tanpa warna = lengkap | NONE | |
+| DEC-I03 | Aturan data lama: nomor ber`Kw` tanpa `Kk` dicatat tanpa seri; duplikat seri → tanggal paling awal memegang urutan; nomor tanpa urutan terurai tidak ikut menentukan counter; Surat Tugas lama tanpa pegawai (nol baris pivot) | FTD | FINAL | TECHNICAL (diterima OWNER 7 Des 2026) | Bukti: IMPORT-MAPPING.md §5.3, §6, §10, §13 (I-04…I-07) | Nomor instansi lain tetap tercatat; konflik lama teratasi tanpa input operator | `numbering_rule_id`/`sequence_number` NULL untuk nomor tanpa seri; counter hanya dari `sequence_number` terurai; `assignment_letter_employees` nol baris untuk Surat Tugas lama | NONE | Pegawai Surat Tugas lama diisi saat koreksi manual |
 ---
 
 **FINAL TECHNICAL DECISIONS (FTD) — tidak butuh konfirmasi bisnis:**
 
-DEC-Q01, DEC-A19, DEC-Q03-schema, DEC-Q18-schema, DEC-Q04, DEC-A04, DEC-Q06, DEC-Schema-ny, DEC-FD18, DEC-FD17, DEC-Q12-arch, DEC-A20, DEC-A20-trans, DEC-A06, DEC-A17, DEC-A11, DEC-Q15-arch, DEC-Q15-val, DEC-AuthArch, DEC-Q07-schema, DEC-A08, DEC-N01, DEC-N02, DEC-N03, DEC-N08, DEC-N09, DEC-Q17-mech, DEC-P01, DEC-P03
+DEC-Q01, DEC-A19, DEC-Q03-schema, DEC-Q18-schema, DEC-Q04, DEC-A04, DEC-Q06, DEC-Schema-ny, DEC-FD18, DEC-FD17, DEC-Q12-arch, DEC-A20, DEC-A20-trans, DEC-A06, DEC-A17, DEC-A11, DEC-Q15-arch, DEC-Q15-val, DEC-AuthArch, DEC-Q07-schema, DEC-A08, DEC-N01, DEC-N02, DEC-N03, DEC-N08, DEC-N09, DEC-Q17-mech, DEC-P01, DEC-P03, DEC-I01, DEC-I03
 
 ---
 
@@ -117,6 +120,8 @@ DEC-Q01, DEC-A19, DEC-Q03-schema, DEC-Q18-schema, DEC-Q04, DEC-A04, DEC-Q06, DEC
 | N-05 | SPD memakai seri S- (tanpa prefix khusus SPD) | Konfirmasi seed; non-blocking-schema | NONE |
 
 **Tidak ada keputusan BLOCKING yang masih pending.** Semua pending di atas bersifat non-blocking-schema.
+
+**Catatan impor data lama (IMPORT-MAPPING.md):** I-03 (arti kolom Disposisi) dan I-06 (nomor dari Kanwil) bergantung pada G2-07 dan G2-03 (KEMENHAJ-CONFIRMATION-QUESTIONS.md).
 
 ---
 
@@ -166,3 +171,4 @@ DEC-Q01, DEC-A19, DEC-Q03-schema, DEC-Q18-schema, DEC-Q04, DEC-A04, DEC-Q06, DEC
 | 3.0 | 6 Desember 2026 | Tambah dua kolom (Dikonfirmasi oleh, Bukti/Referensi); terapkan patch ERD-v1.1-DELTA.md bagian C; revisi DEC-Q09, DEC-Q13, DEC-Q11, DEC-Q05, DEC-Q08, DEC-FD18, DEC-Q16, DEC-Q12-arch, DEC-A06; tambah DEC-N01 s/d DEC-N09; tambah RA-10 s/d RA-13; perbaiki DEC-FD17 (lock pada numbering_sequences, bukan numbering_rules.current_sequence); perbaiki DEC-Schema-ny (tambah sequence_number); perbaiki DEC-A20-auth (documents.* jamak); perbaiki pending (N-01 s/d N-05 sebagai non-blocking-schema) | Jawaban owner 6 Des 2026; analisis workbook Excel; merge ERD-v1.1-DELTA.md |
 | 3.1 | 6 Desember 2026 | Perbaiki Bukti DEC-A06, DEC-N08, DEC-N09 (hapus rujukan ERD-v1.1-DELTA.md); tambah DEC-Q17-pol dan DEC-Q17-mech; ubah Dikonfirmasi oleh DEC-Q05/Q09/Q11/Q13 menjadi OWNER dengan catatan | Review langkah 3 |
 | 3.2 | 6 Desember 2026 | Tambah DEC-P01 (satu keluarga permission documents.*, letters.* dihapus), DEC-P02 (pemetaan role awal; OWNER), DEC-P03 (aturan pengaman G1–G10); DEC-A20-auth tambah rujukan PERMISSION-MATRIX.md; FTD list tambah DEC-P01, DEC-P03 | Integrasikan PERMISSION-MATRIX.md v1.0 |
+| 3.3 | 7 Desember 2026 | Tambah DEC-I01 (migrasi awal via CLI import:legacy-workbook, idempoten, UI impor P1), DEC-I02 (baris lama berstatus lengkap; OWNER), DEC-I03 (aturan nomor Kw tanpa Kk, duplikat seri, counter, Surat Tugas lama tanpa pegawai); FTD list tambah DEC-I01, DEC-I03; PENDING tambah catatan I-03/I-06 bergantung G2-07/G2-03; baris Sumber diganti Dasar tanpa nomor versi | Integrasi IMPORT-MAPPING.md v1.0 |

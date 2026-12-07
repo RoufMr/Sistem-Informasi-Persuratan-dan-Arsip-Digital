@@ -1,8 +1,9 @@
 ﻿# PERTANYAAN KONFIRMASI UNTUK KEMENHAJ KABUPATEN TABANAN
 
-**Versi:** 1.2
-**Tanggal:** 6 Desember 2026
+**Versi:** 1.3
+**Tanggal:** 7 Desember 2026
 **Status:** Gelombang 1 (terjawab) dan Gelombang 2 (terbuka)
+**Dasar:** Workbook arsip, DECISION-REGISTER.md, IMPORT-MAPPING.md
 **Tujuan:** Memastikan sistem yang dibangun sesuai dengan kebutuhan dan kebijakan resmi Kemenhaj Tabanan
 **Penting:** Jawaban atas pertanyaan ini akan menentukan desain sistem secara langsung
 
@@ -433,6 +434,7 @@ Mohon konfirmasi seri nomor yang berlaku:
 Di workbook terdapat nomor seperti `ST-114/Kw. 17/2026` yang kemungkinan diterbitkan oleh Kanwil Bali (kode `Kw.17`), bukan oleh kantor Tabanan (kode `KK.17.03`). Apakah nomor-nomor dari instansi lain tersebut dicatat di sistem arsip, dan di modul mana?
 
 **Dampak:** Menentukan apakah import nomor luar kantor perlu kolom tambahan.
+**Dampak impor data lama:** Memengaruhi aturan impor data lama (IMPORT-MAPPING.md I-06).
 
 ---
 
@@ -480,6 +482,7 @@ Di workbook Surat Masuk, kolom "Disposisi" berisi satu nama (contoh: "Muh. Kodri
 - [ ] **Pemberi** disposisi (pimpinan yang mendisposisikan)?
 
 **Dampak:** Menentukan semantik kolom `employee_id` atau `recipient_name` di tabel `dispositions`.
+**Dampak impor data lama:** Memengaruhi aturan impor data lama (IMPORT-MAPPING.md I-03).
 
 ---
 
@@ -537,3 +540,4 @@ Apakah ada kebutuhan tanda tangan digital tersertifikasi atau QR code verificati
 | 1.0 | 19 November 2026 | Dibuat | Daftar pertanyaan awal ke Kemenhaj |
 | 1.1 | 6 Desember 2026 | Tambah tabel Status Pertanyaan; perbaiki K-03 (kolom Nomor Cuti kosong di workbook, bukan terisi; "01 Tahun 2026" berasal dari sheet SK/SE); ganti contoh Kw.17 → KK.17.03 dengan catatan Kw.17=kode Kanwil Bali; tambah Gelombang 2 (11 pertanyaan baru) | Konsolidasi v1.1; analisis workbook Excel; keputusan owner 6 Des 2026 |
 | 1.2 | 6 Desember 2026 | Pulihkan teks asli pertanyaan K-01…T-06 (terhapus di v1.1); tambahkan baris Status di bawah tiap pertanyaan; tambahkan Dampak ke T-03 dan T-04; sesuaikan contoh format K-04 dan P-02 ke KK.17.03; catatan Kw.17=kode Kanwil Bali di K-04 dan P-01 | Review perbaikan v1.1 |
+| 1.3 | 7 Desember 2026 | G2-03 dan G2-07 tambah satu baris dampak impor data lama (I-06 / I-03); tambah baris Dasar | Integrasi IMPORT-MAPPING.md v1.0 |

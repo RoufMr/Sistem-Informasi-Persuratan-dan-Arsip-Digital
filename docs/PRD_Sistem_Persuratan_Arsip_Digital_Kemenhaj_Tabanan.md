@@ -1,10 +1,11 @@
 ﻿# Product Requirements Document (PRD)
 # Sistem Informasi Persuratan dan Arsip Digital Kemenhaj Kabupaten Tabanan
 
-**Versi:** 1.2
-**Status:** Draft v1.2 — Bila bertentangan dengan DECISION-REGISTER.md, Register yang berlaku.
-**Tanggal:** 6 Desember 2026
+**Versi:** 1.3
+**Status:** Draft v1.3 — Bila bertentangan dengan DECISION-REGISTER.md, Register yang berlaku.
+**Tanggal:** 7 Desember 2026
 **Basis utama:** Struktur workbook `Arsip Digital Persuratan Kemenhaj Tabanan .xlsx` yang diberikan pengguna.
+**Dasar:** Workbook arsip lama, keputusan pada DECISION-REGISTER.md, aturan migrasi data lama pada IMPORT-MAPPING.md
 
 ---
 
@@ -1330,6 +1331,8 @@ Data produksi
 
 Import tidak boleh langsung memasukkan data tanpa validasi.
 
+> **Catatan (v1.3):** Migrasi awal workbook 2026 dilakukan lewat perintah CLI sesuai IMPORT-MAPPING.md; UI impor adalah P1.
+
 ## 33.1 Data yang perlu diperiksa
 
 - Nomor duplikat.
@@ -1688,6 +1691,7 @@ Deployment
 | 1.0 | 19 November 2026 | Dibuat | Baseline dari workbook Excel |
 | 1.1 | 6 Desember 2026 | Tambah catatan Register sebagai sumber utama; perbaiki §2 (hapus SI-01/KW.18.7, klarifikasi Kw.17 = kode Kanwil); §10–11 update contoh format ke KK.17.03 dan seri S/ST/BA; §12.2 Disposisi ringan; §13 SPD nomor resmi seri S bersama; §14 Surat Tugas multi-pegawai dan periode; §15 tambah Surat Keterangan; §16.1 lama cuti manual; §18 tambah external_link; §20.5 daftar 3 sifat surat; tambah §20.5b 6 jenis cuti; §23–25 hapus documentable_type/id, tambah sequence_number, numbering_rule_categories, numbering_sequences; §26 BR-001 uniqueness per seri+tahun; §34 perbarui Acceptance Criteria Surat Tugas/SPD/Cuti; §37 tandai pertanyaan yang sudah terjawab; §40 prinsip seri penomoran | Terapkan keputusan dari DECISION-REGISTER.md v3.0 dan ERD-v1.1-DELTA.md |
 | 1.2 | 6 Desember 2026 | FR-002 diganti rujukan ke PERMISSION-MATRIX.md; §5 tambah kalimat pemetaan role; §37 item 11–14 tambah rujukan DEC-P02 dan PERMISSION-MATRIX.md | Integrasikan PERMISSION-MATRIX.md v1.0 |
+| 1.3 | 7 Desember 2026 | §33 tambah catatan migrasi awal via CLI sesuai IMPORT-MAPPING.md (UI impor P1); tambah baris Dasar | Integrasi IMPORT-MAPPING.md v1.0 |
 
 
 

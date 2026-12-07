@@ -1,10 +1,10 @@
 ﻿# ENTITY RELATIONSHIP DIAGRAM (ERD)
 # Sistem Informasi Persuratan dan Arsip Digital Kemenhaj Kabupaten Tabanan
 
-**Versi:** 1.2
-**Tanggal:** 6 Desember 2026
-**Status:** Draft v1.2 — menunggu review owner
-**Dasar:** DECISION-REGISTER.md, NUMBERING-SPEC.md, ARCHITECTURE.md
+**Versi:** 1.3
+**Tanggal:** 7 Desember 2026
+**Status:** Draft v1.3 — menunggu review owner
+**Dasar:** DECISION-REGISTER.md, NUMBERING-SPEC.md, ARCHITECTURE.md, IMPORT-MAPPING.md
 
 ---
 
@@ -356,7 +356,7 @@ Tidak menggunakan polymorphic (DEC-Q04).
 | subject | VARCHAR(500) | YES | NULL | | Perihal |
 | status | ENUM('draft','belum_lengkap','lengkap','final','salah_nomor','batal') | NO | 'draft' | | Status dokumen |
 | needs_review | TINYINT(1) | NO | 0 | | 1 = anomali import, perlu diperiksa (DEC-N08) |
-| legacy_source | VARCHAR(100) | YES | NULL | | Asal data import, mis. `SURAT TUGAS!R25` |
+| legacy_source | VARCHAR(100) | YES | NULL | UNIQUE (uk_legacy_source) | Asal data import, format kunci `{tahun}:{SHEET}!R{baris}` (contoh `2026:SURAT TUGAS!R25`; IMPORT-MAPPING.md U5, asumsi I-08). NULL diizinkan |
 | created_by | BIGINT UNSIGNED | NO | | FK → users.id | User pembuat |
 | updated_by | BIGINT UNSIGNED | YES | NULL | FK → users.id | User pengubah terakhir |
 | created_at | TIMESTAMP | YES | NULL | | |
@@ -368,6 +368,9 @@ Constraint:
 UNIQUE KEY uk_series_number (numbering_rule_id, numbering_year, sequence_number)
 -- MySQL: NULL tidak terkena constraint UNIQUE; baris draft/SK-SE/Cuti/Masuk aman
 
+UNIQUE KEY uk_legacy_source (legacy_source)
+-- MySQL: banyak NULL diizinkan; kunci format {tahun}:{SHEET}!R{baris} (IMPORT-MAPPING.md U5, asumsi I-08)
+
 CONSTRAINT ck_sequence_requires_series CHECK (
   sequence_number IS NULL
   OR (numbering_rule_id IS NOT NULL AND numbering_year IS NOT NULL)
@@ -376,7 +379,7 @@ CONSTRAINT ck_sequence_requires_series CHECK (
 ```
 
 Index: `IDX(document_type)`, `IDX(document_type, status)`, `IDX(document_type, numbering_year)`,
-`IDX(letter_number)`, `IDX(document_date)`, `IDX(created_by)`, `IDX(status)`, `IDX(needs_review)`
+`IDX(letter_number)`, `IDX(document_date)`, `IDX(created_by)`, `IDX(status)`, `IDX(needs_review)`, `UK(legacy_source)`
 
 **Design note (DEC-Schema-ny):** `numbering_year` diisi saat nomor pertama kali diterbitkan, bukan dari `YEAR(document_date)`. Jangan parsing dari string `letter_number`. `sequence_number` adalah angka urut bulat — dasar uniqueness, bukan string.
 
@@ -799,7 +802,7 @@ erDiagram
 
     outgoing_letters {
         bigint id PK
-        bigint document_id FK UK
+        bigint document_id FK,UK
         varchar recipient
         bigint composer_id FK
         varchar composer_name_override
@@ -807,7 +810,7 @@ erDiagram
 
     incoming_letters {
         bigint id PK
-        bigint document_id FK UK
+        bigint document_id FK,UK
         varchar external_letter_number
         date received_date
         varchar origin
@@ -815,7 +818,7 @@ erDiagram
 
     travel_orders {
         bigint id PK
-        bigint document_id FK UK
+        bigint document_id FK,UK
         bigint assignment_letter_employee_id FK
         varchar position_snapshot
         date departure_date
@@ -827,7 +830,7 @@ erDiagram
 
     assignment_letters {
         bigint id PK
-        bigint document_id FK UK
+        bigint document_id FK,UK
         text activity_purpose
         varchar destination
         date start_date
@@ -845,13 +848,13 @@ erDiagram
 
     decrees {
         bigint id PK
-        bigint document_id FK UK
+        bigint document_id FK,UK
         bigint composer_id FK
     }
 
     leave_requests {
         bigint id PK
-        bigint document_id FK UK
+        bigint document_id FK,UK
         bigint employee_id FK
         bigint leave_type_id FK
         varchar position_snapshot
@@ -897,6 +900,8 @@ erDiagram
         json new_values
         text notes
         timestamp created_at
+    }
+
     signatories {
         bigint id PK
         varchar name
@@ -1038,6 +1043,10 @@ Nomor wajib sebelum final hanya untuk 3 kategori utama (DEC-N09). Lihat DECISION
 ### NR-01 lanjutan — dikaitkan DEC-N09
 Nomor wajib sebelum `final` hanya untuk `outgoing_letter`, `assignment_letter`, `travel_order` (DEC-N09). Cuti dan SK/SE bisa final tanpa nomor.
 
+### Staging impor (catatan — tanpa perubahan skema)
+
+Tabel staging impor (`import_batches`, `import_rows`) hanya dibuat **bila UI impor (P1) dibangun** (IMPORT-MAPPING.md §13, asumsi I-01). Migrasi awal workbook 2026 berjalan lewat perintah CLI `import:legacy-workbook` tanpa staging; tidak ada perubahan skema saat ini.
+
 ### TODO-OWNER — UNIQUE(document_id, version) pada document_files
 
 **Usulan — menunggu persetujuan.**
@@ -1058,3 +1067,5 @@ UNIQUE KEY uk_document_version (document_id, version)
 | 1.0 | 19 November 2026 | Dibuat | Dasar ERD untuk migrasi |
 | 1.1 | 6 Desember 2026 | Tambah `numbering_rule_categories` (#14) dan `numbering_sequences` (#15); total 28 tabel; redefinisi `numbering_rules` sebagai "seri" (hapus `document_category`, `current_sequence`, `year`; tambah `code`); tambah `default_numbering_rule_id` di `letter_types`; `outgoing_letters.recipient` → NULL; tambah `start_date`/`end_date` di `assignment_letters`; `assignment_letter_employees` tambah kolom manual + `grade_snapshot` + `employee_id` → NULL; `travel_orders` ganti `employee_id` → `assignment_letter_employee_id` NOT NULL; hapus `status` dari `dispositions`; `instruction`/`disposition_date` → NULL di `dispositions`; `document_files` tambah `storage_type` dan `external_url`; `documents` tambah `sequence_number`, `needs_review`, `legacy_source` + constraint UNIQUE + CHECK; perbaiki deskripsi SPD (seri S- bersama); perbarui Mermaid; hapus bagian "Uniqueness Constraints Opsi A/B/C" | Terapkan ERD-v1.1-DELTA.md bagian A dan B; keputusan owner 6 Des 2026 |
 | 1.2 | 6 Desember 2026 | Tambah entitas signatories dan letter_templates di Mermaid; relasi letter_types dan users ke letter_templates; perbaiki TODO-OWNER block (karakter kontrol, backtick, teks literal); perbarui header ke v1.2 dan Dasar ke v3.1 | Langkah 5 review + kerapian |
+| 1.3 | 7 Desember 2026 | `documents.legacy_source` diberi UNIQUE (uk_legacy_source, NULL diizinkan) dengan format kunci `{tahun}:{SHEET}!R{baris}` (IMPORT-MAPPING.md U5, asumsi I-08); index documents tambah UK(legacy_source); Pending Items tambah catatan tabel staging impor (P1) tanpa perubahan skema; Dasar tambah IMPORT-MAPPING.md | Integrasi IMPORT-MAPPING.md v1.0 |
+| 1.3 (patch) | 7 Desember 2026 | Perbaiki sintaks Mermaid: tambah kurung penutup `}` entitas `audit_logs`; ubah atribut key ganda `FK UK` → `FK,UK` pada 6 entitas (outgoing_letters, incoming_letters, travel_orders, assignment_letters, decrees, leave_requests) | Perbaikan sintaks diagram |
