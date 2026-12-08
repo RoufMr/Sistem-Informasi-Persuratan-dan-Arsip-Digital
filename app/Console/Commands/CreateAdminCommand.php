@@ -32,6 +32,14 @@ class CreateAdminCommand extends Command
             return self::FAILURE;
         }
 
+        // DB-1c: role administrator WAJIB ada SEBELUM user dibuat.
+        // Tanpa role, akun admin tidak berguna — jangan buat user setengah jadi.
+        $roleId = DB::table('roles')->where('name', 'administrator')->value('id');
+        if (!$roleId) {
+            $this->error("Role 'administrator' tidak ditemukan. Jalankan `php artisan db:seed` terlebih dahulu. User TIDAK dibuat.");
+            return self::FAILURE;
+        }
+
         // Tolak email yang sudah ada
         $exists = DB::table('users')->where('email', $email)->exists();
         if ($exists) {
@@ -54,28 +62,27 @@ class CreateAdminCommand extends Command
             return self::FAILURE;
         }
 
-        // Buat user aktif
-        $userId = DB::table('users')->insertGetId([
-            'name'          => $name,
-            'email'         => $email,
-            'password'      => Hash::make($password),
-            'employee_id'   => null,
-            'is_active'     => 1,
-            'last_login_at' => null,
-            'created_at'    => now(),
-            'updated_at'    => now(),
-        ]);
+        // Buat user + assign role dalam SATU transaksi (DB-1c):
+        // keduanya berhasil atau keduanya batal.
+        $userId = DB::transaction(function () use ($email, $name, $password, $roleId) {
+            $userId = DB::table('users')->insertGetId([
+                'name'          => $name,
+                'email'         => $email,
+                'password'      => Hash::make($password),
+                'employee_id'   => null,
+                'is_active'     => 1,
+                'last_login_at' => null,
+                'created_at'    => now(),
+                'updated_at'    => now(),
+            ]);
 
-        // Assign role administrator
-        $roleId = DB::table('roles')->where('name', 'administrator')->value('id');
-        if ($roleId) {
             DB::table('role_user')->insertOrIgnore([
                 'role_id' => $roleId,
                 'user_id' => $userId,
             ]);
-        } else {
-            $this->warn('Role administrator tidak ditemukan. Jalankan seeder terlebih dahulu.');
-        }
+
+            return $userId;
+        });
 
         // Jangan cetak atau log kata sandi
         $this->info("Akun administrator berhasil dibuat untuk '{$email}'.");

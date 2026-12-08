@@ -2,8 +2,8 @@
 # Sistem Informasi Persuratan dan Arsip Digital Kemenhaj Kabupaten Tabanan
 
 **Versi:** 1.4
-**Tanggal:** 7 Desember 2026
-**Status:** Aktif — DEC-D01 (uk_document_version) disetujui OWNER 7 Desember 2026
+**Tanggal:** 8 Desember 2026
+**Status:** Aktif — DEC-D01 (uk_document_version) disetujui OWNER 8 Desember 2026
 **Dasar:** DECISION-REGISTER.md, NUMBERING-SPEC.md, ARCHITECTURE.md, IMPORT-MAPPING.md
 
 ---
@@ -596,7 +596,7 @@ File lampiran dokumen. Mendukung storage lokal dan tautan eksternal (hanya untuk
 Constraint:
 ```sql
 UNIQUE KEY uk_document_version (document_id, version)
--- Mencegah versi ganda saat upload paralel (DEC-D01, disetujui OWNER 7 Des 2026)
+-- Mencegah versi ganda saat upload paralel (DEC-D01, disetujui OWNER 8 Des 2026)
 
 CHECK (
   (storage_type = 'local'
@@ -1061,4 +1061,4 @@ Tabel staging impor (`import_batches`, `import_rows`) hanya dibuat **bila UI imp
 | 1.2 | 6 Desember 2026 | Tambah entitas signatories dan letter_templates di Mermaid; relasi letter_types dan users ke letter_templates; perbaiki TODO-OWNER block (karakter kontrol, backtick, teks literal); perbarui header ke v1.2 dan Dasar ke v3.1 | Langkah 5 review + kerapian |
 | 1.3 | 7 Desember 2026 | `documents.legacy_source` diberi UNIQUE (uk_legacy_source, NULL diizinkan) dengan format kunci `{tahun}:{SHEET}!R{baris}` (IMPORT-MAPPING.md U5, asumsi I-08); index documents tambah UK(legacy_source); Pending Items tambah catatan tabel staging impor (P1) tanpa perubahan skema; Dasar tambah IMPORT-MAPPING.md | Integrasi IMPORT-MAPPING.md v1.0 |
 | 1.3 (patch) | 7 Desember 2026 | Perbaiki sintaks Mermaid: tambah kurung penutup `}` entitas `audit_logs`; ubah atribut key ganda `FK UK` → `FK,UK` pada 6 entitas (outgoing_letters, incoming_letters, travel_orders, assignment_letters, decrees, leave_requests) | Perbaikan sintaks diagram |
-| 1.4 | 7 Desember 2026 | `document_files` ditambah constraint `UNIQUE KEY uk_document_version (document_id, version)` di bagian Constraint dan Index (menggantikan `IDX(document_id, version)`); blok TODO-OWNER terkait dihapus dari Pending Items | Disetujui OWNER 7 Desember 2026 (DEC-D01 di DECISION-REGISTER.md v3.4) |
+| 1.4 | 8 Desember 2026 | `document_files` ditambah constraint `UNIQUE KEY uk_document_version (document_id, version)` di bagian Constraint dan Index (menggantikan `IDX(document_id, version)`); blok TODO-OWNER terkait dihapus dari Pending Items | Disetujui OWNER 8 Desember 2026 (DEC-D01 di DECISION-REGISTER.md v3.4) |

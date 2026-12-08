@@ -1,7 +1,7 @@
 ﻿# AGENTS.md
 
-**Versi:** 1.5
-**Tanggal:** 7 Desember 2026
+**Versi:** 1.6
+**Tanggal:** 8 Desember 2026
 **Status:** Aktif — panduan operasional agent AI
 **Dasar:** DECISION-REGISTER.md, NUMBERING-SPEC.md, PERMISSION-MATRIX.md, ERD.md, ARCHITECTURE.md, IMPORT-MAPPING.md
 
@@ -481,6 +481,43 @@ Jangan melakukan hal-hal berikut:
 13. **Jangan membuat master data otomatis dari isi workbook**; data yang tidak cocok dilaporkan (IMPORT-MAPPING.md U9).
 14. **Jangan memakai warna sel sebagai satu-satunya sumber status**; tautan/nomor yang menentukan (IMPORT-MAPPING.md §4).
 15. **Jangan menghitung nomor tanpa seri (misal ST-114/Kw) ke dalam counter penomoran** (IMPORT-MAPPING.md §6).
+16. **Jangan menjalankan perintah git yang mengubah repositori** — lihat §22.
+
+---
+
+# 22. Git
+
+Agent **TIDAK BOLEH** menjalankan perintah git yang mengubah apa pun di repositori, baik berupa staging, commit, push, pull, fetch, merge, rebase, reset, restore, checkout, switch, stash, tag, pembuatan/penghapusan branch, clean, cherry-pick, maupun revert.
+
+Yang DILARANG (contoh, tidak terbatas pada):
+
+- `git add`
+- `git commit`
+- `git push`
+- `git pull`
+- `git fetch`
+- `git merge`
+- `git rebase`
+- `git reset`
+- `git restore`
+- `git checkout`
+- `git switch`
+- `git stash`
+- `git tag`
+- `git branch` (membuat/menghapus branch)
+- `git clean`
+- `git cherry-pick`
+- `git revert`
+
+Yang DIPERBOLEHKAN — hanya perintah baca:
+
+- `git status`
+- `git diff`
+- `git log`
+- `git branch --show-current`
+- `git ls-files`
+
+Semua perubahan dibiarkan berada di working tree (belum di-commit). `commit`, `push`, `pull`, `merge`, dan seluruh pengelolaan branch dilakukan oleh pemilik proyek sendiri.
 
 ---
 
@@ -495,4 +532,5 @@ Jangan melakukan hal-hal berikut:
 | 1.4 | 6 Desember 2026 | §15 langkah 1 mencakup PERMISSION-MATRIX.md; §12 daftar Minimal tambah export dan permission_change | Perapian |
 | 1.5 | 7 Desember 2026 | Peta Dokumen tambah IMPORT-MAPPING.md (dan versi ERD/ARCHITECTURE diperbarui); §1 butir 3 kalimat WAJIB-baca diperluas dengan IMPORT-MAPPING.md untuk impor data lama; §21 tambah anti-pattern 13–15; tambah baris Dasar | Integrasi IMPORT-MAPPING.md v1.0 |
 | 1.5 (patch) | 7 Desember 2026 | Hapus `(v1.x)` dari kolom Deskripsi Peta Dokumen (ERD, ARCHITECTURE, PRD) | Perapian rujukan |
+| 1.6 | 8 Desember 2026 | Tambah §22 Git (agent tidak boleh menjalankan perintah git yang mengubah repositori; hanya perintah baca yang diperbolehkan; commit/push/pull/merge/pengelolaan branch oleh pemilik proyek); §21 tambah anti-pattern 16 (jangan menjalankan perintah git yang mengubah repositori) | Aturan kerja DB-1c, disetujui OWNER 8 Des 2026 |
 

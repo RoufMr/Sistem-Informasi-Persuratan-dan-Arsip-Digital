@@ -110,4 +110,33 @@ class CreateAdminCommandTest extends TestCase
         // Tapi hash cocok dengan plaintext
         $this->assertTrue(\Illuminate\Support\Facades\Hash::check($plainPassword, $user->password));
     }
+
+    /**
+     * DB-1c: tanpa role administrator (seeder belum berjalan),
+     * perintah harus GAGAL dan TIDAK membuat user baru.
+     */
+    public function test_create_admin_fails_without_administrator_role_and_no_user_created(): void
+    {
+        // Simulasikan seeder role belum berjalan: hapus semua role
+        // (role_user / permission_role ikut terhapus via FK CASCADE).
+        DB::table('roles')->delete();
+
+        $this->assertEquals(0, DB::table('roles')->count());
+
+        $userCountBefore = DB::table('users')->count();
+
+        $this->artisan('sipadu:create-admin admin6@example.com "Admin Enam"')
+            ->expectsOutputToContain('Role \'administrator\' tidak ditemukan')
+            ->assertExitCode(1);
+
+        // Jumlah user tidak bertambah
+        $this->assertEquals(
+            $userCountBefore,
+            DB::table('users')->count(),
+            'User tidak boleh dibuat bila role administrator tidak ada'
+        );
+
+        // Email tersebut tidak ada di database
+        $this->assertNull(DB::table('users')->where('email', 'admin6@example.com')->first());
+    }
 }
